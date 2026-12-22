@@ -111,6 +111,23 @@ class DevelopmentConfig(BaseConfig):
     SECRET_KEY: str = BaseConfig.SECRET_KEY or "dev-only-insecure-key-change-in-env"
 
 
+class DemoConfig(BaseConfig):
+    """Hosted demo configuration (e.g. Render preview) with debug disabled and HTTPS cookies."""
+
+    DEBUG: bool = False
+    TESTING: bool = False
+    SESSION_COOKIE_SECURE: bool = _as_bool(os.getenv("SESSION_COOKIE_SECURE"), True)
+
+    @classmethod
+    def validate(cls) -> None:
+        secret = os.getenv("SECRET_KEY", cls.SECRET_KEY)
+        if not secret or "replace-with" in secret:
+            raise RuntimeError(
+                "SECRET_KEY must be set to a strong random value in demo mode."
+            )
+        cls.SECRET_KEY = secret
+
+
 class ProductionConfig(BaseConfig):
     """Production configuration with strict security validation."""
 
@@ -150,6 +167,7 @@ class TestingConfig(BaseConfig):
 
 CONFIG_MAP = {
     "development": DevelopmentConfig,
+    "demo": DemoConfig,
     "production": ProductionConfig,
     "testing": TestingConfig,
 }
@@ -158,6 +176,6 @@ CONFIG_MAP = {
 def get_config(env_name: str | None = None):
     env = (env_name or os.getenv("FLASK_ENV", "development")).strip().lower()
     cfg = CONFIG_MAP.get(env, DevelopmentConfig)
-    if cfg is ProductionConfig:
-        ProductionConfig.validate()
+    if cfg in (ProductionConfig, DemoConfig):
+        cfg.validate()
     return cfg

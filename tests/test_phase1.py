@@ -746,5 +746,21 @@ def test_full_page_footer_contact_extraction_and_channels(client, monkeypatch):
     assert any(c["full_name"] == "Dr. Devendra Patel" for c in body["candidates"])
 
 
+def test_demo_config_requires_strong_secret_and_disables_debug(monkeypatch):
+    from config import DemoConfig, get_config
+
+    monkeypatch.setenv("SECRET_KEY", "")
+    monkeypatch.setattr(DemoConfig, "SECRET_KEY", "")
+    with pytest.raises(RuntimeError):
+        get_config("demo")
+
+    monkeypatch.setenv("SECRET_KEY", "a-very-strong-render-generated-secret-12345")
+    cfg = get_config("demo")
+    assert cfg is DemoConfig
+    assert cfg.DEBUG is False
+    assert cfg.SECRET_KEY == "a-very-strong-render-generated-secret-12345"
+
+
+
 
 

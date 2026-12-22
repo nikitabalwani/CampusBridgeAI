@@ -130,7 +130,16 @@ Then open `http://127.0.0.1:5000` in your browser.
 
 ---
 
-## Production Deployment Notes
+## Production & Render Deployment
+
+### One-Click Blueprint Deployment on Render
+This repository includes [render.yaml](render.yaml) and [Procfile](Procfile) configured for Render:
+1. Push your repository to GitHub (`.env` stays excluded).
+2. On [Render](https://render.com), click **New -> Blueprint** (or **New -> Web Service**) and connect your GitHub repository.
+3. Enter your `GEMINI_API_KEY` when prompted. Render automatically generates a strong `SECRET_KEY`, serves via Waitress (`waitress-serve --host=0.0.0.0 --port=$PORT app:app`), and health-checks `/health`.
+4. By default, `render.yaml` uses `FLASK_ENV=demo` (`DEBUG=False`, HTTPS secure cookies, ephemeral local store). For persistent cloud data, switch `FLASK_ENV=production`, `DATA_BACKEND=firebase`, and add `FIREBASE_CREDENTIALS_JSON`, `FIREBASE_PROJECT_ID`, and `FIREBASE_WEB_API_KEY`.
+
+### Manual Server Notes
 - Set `FLASK_ENV=production`, a strong random `SECRET_KEY`, `SESSION_COOKIE_SECURE=true`, and `DATA_BACKEND=firebase`.
 - Serve behind HTTPS with a WSGI server such as Waitress (`waitress-serve --listen=0.0.0.0:8000 app:app`) or Gunicorn on Linux (`gunicorn -w 4 -b 0.0.0.0:8000 app:app`).
 

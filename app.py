@@ -9,6 +9,7 @@ from typing import Any
 
 from flask import Flask, g, jsonify, render_template
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import BASE_DIR, get_config
 from firebase_config import get_firebase_status, init_firebase
@@ -47,6 +48,8 @@ def create_app(
     app.config.from_object(cfg_obj)
     if overrides:
         app.config.update(overrides)
+
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     logging.basicConfig(
         level=logging.INFO if not app.config.get("DEBUG") else logging.DEBUG,
