@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | {{ app_name }}{% endblock %}
+{% block page_title %}Executive Overview{% endblock %}
+{% block page_subtitle %}
+  <div class="text-muted small">
+    {% if admin_view %}Organization-wide institutional outreach metrics{% else %}Directory metrics &amp; your assigned outreach pipeline{% endif %}
+  </div>
+{% endblock %}
+
+{% block content %}
+<!-- Top Quick Actions -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+      <i class="bi bi-person-badge me-1"></i> {{ "Admin View" if admin_view else "Employee View" }}
+    </span>
+    <span class="text-muted small">Live metrics synced from data store</span>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('institutions.create_institution') }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-building-add me-1"></i> Add Institution
+    </a>
+    <a href="{{ url_for('contacts.create_contact') }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-person-plus me-1"></i> Add Contact
+    </a>
+    <a href="{{ url_for('leads.create_lead') }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-plus-lg me-1"></i> Create Lead
+    </a>
+  </div>
+</div>
+
+<!-- 8 KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Total Institutions</span>
+        <span class="cb-kpi-icon"><i class="bi bi-building"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.total_institutions }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Total Contacts</span>
+        <span class="cb-kpi-icon"><i class="bi bi-people"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.total_contacts }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Total Leads</span>
+        <span class="cb-kpi-icon"><i class="bi bi-kanban"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.total_leads }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Interested Institutions</span>
+        <span class="cb-kpi-icon"><i class="bi bi-stars"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.interested_institutions }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Meetings Scheduled</span>
+        <span class="cb-kpi-icon"><i class="bi bi-calendar-event"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.meetings_scheduled }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Workshops Conducted</span>
+        <span class="cb-kpi-icon"><i class="bi bi-easel2"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.workshops_conducted }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Pending Follow-ups</span>
+        <span class="cb-kpi-icon"><i class="bi bi-clock-history"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.pending_followups }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="cb-kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="cb-kpi-label">Conversion Rate</span>
+        <span class="cb-kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
+      </div>
+      <div class="cb-kpi-value">{{ kpis.conversion_rate }}%</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="cb-card h-100">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Lead Status Distribution</h2>
+        <a href="{{ url_for('leads.list_leads') }}" class="small text-decoration-none">View Pipeline</a>
+      </div>
+      <div class="p-3 d-flex align-items-center justify-content-center" style="min-height: 280px;">
+        {% if kpis.total_leads > 0 %}
+          <canvas id="leadStatusChart"></canvas>
+        {% else %}
+          <div class="text-center text-muted py-4">
+            <i class="bi bi-pie-chart fs-2 d-block mb-2 opacity-50"></i>
+            <div class="small">No leads recorded yet. Create a lead to visualize status distribution.</div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cb-card h-100">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Monthly Outreach Activity (Last 6 Months)</h2>
+        <span class="text-muted small">Institutions &amp; Leads Added</span>
+      </div>
+      <div class="p-3" style="min-height: 280px;">
+        <canvas id="monthlyOutreachChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Activity, Follow-ups, and Recent Institutions -->
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="cb-card h-100">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Upcoming Follow-ups</h2>
+        <a href="{{ url_for('leads.list_leads') }}" class="small text-decoration-none">Leads</a>
+      </div>
+      <div class="p-3">
+        {% if upcoming_followups %}
+          <div class="list-group list-group-flush">
+            {% for item in upcoming_followups %}
+              <a href="{{ url_for('leads.detail_lead', lead_id=item.lead_id or item.id) }}" class="list-group-item list-group-item-action px-0">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-semibold small text-dark">{{ item.title }}</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">{{ item.institution_name or 'Institution' }}</div>
+                  </div>
+                  <span class="badge bg-primary-subtle text-primary">{{ item.due_date or 'TBD' }}</span>
+                </div>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center text-muted py-4 small">
+            No upcoming follow-ups scheduled. Set a follow-up date on any lead.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cb-card h-100">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Recent Institutions</h2>
+        <a href="{{ url_for('institutions.list_institutions') }}" class="small text-decoration-none">View All</a>
+      </div>
+      <div class="p-3">
+        {% if recent_institutions %}
+          <div class="list-group list-group-flush">
+            {% for inst in recent_institutions %}
+              <a href="{{ url_for('institutions.detail_institution', inst_id=inst.id) }}" class="list-group-item list-group-item-action px-0">
+                <div class="d-flex justify-content-between align-items-center">
+                  <div>
+                    <div class="fw-semibold small text-dark">{{ inst.name }}</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">{{ inst.city }}, {{ inst.state }}</div>
+                  </div>
+                  <span class="badge bg-light text-secondary border">{{ inst.institution_type }}</span>
+                </div>
+              </a>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center text-muted py-4 small">
+            No institutions added yet.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cb-card h-100">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Recent Activities</h2>
+      </div>
+      <div class="p-3">
+        {% if recent_activities %}
+          <ul class="cb-timeline">
+            {% for act in recent_activities %}
+              <li class="cb-timeline-item">
+                <span class="cb-timeline-dot"></span>
+                <div class="small fw-medium text-dark">{{ act.summary }}</div>
+                <div class="text-muted" style="font-size: 0.75rem;">
+                  {{ act.actor_name }} &bull; {{ act.created_at|format_dt }}
+                </div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="text-center text-muted py-4 small">
+            No workspace activity recorded yet.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const statusData = {{ lead_status_chart|tojson }};
+  const monthlyData = {{ monthly_outreach_chart|tojson }};
+
+  const statusCanvas = document.getElementById("leadStatusChart");
+  if (statusCanvas) {
+    new Chart(statusCanvas, {
+      type: "doughnut",
+      data: {
+        labels: statusData.labels,
+        datasets: [{
+          data: statusData.values,
+          backgroundColor: [
+            "#64748b", "#0ea5e9", "#2563eb", "#4f46e5",
+            "#f59e0b", "#ea580c", "#16a34a", "#dc2626"
+          ],
+          borderWidth: 2,
+          borderColor: "#ffffff"
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "right", labels: { boxWidth: 12, font: { size: 11 } } }
+        },
+        cutout: "64%"
+      }
+    });
+  }
+
+  const monthlyCanvas = document.getElementById("monthlyOutreachChart");
+  if (monthlyCanvas) {
+    new Chart(monthlyCanvas, {
+      type: "bar",
+      data: {
+        labels: monthlyData.labels,
+        datasets: [
+          {
+            label: "Institutions Added",
+            data: monthlyData.institutions,
+            backgroundColor: "#163567",
+            borderRadius: 5
+          },
+          {
+            label: "Leads Created",
+            data: monthlyData.leads,
+            backgroundColor: "#3b82f6",
+            borderRadius: 5
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "top", align: "end", labels: { boxWidth: 12 } }
+        },
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#f1f5f9" } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

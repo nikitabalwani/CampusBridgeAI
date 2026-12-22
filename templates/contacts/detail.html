@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}{{ contact.full_name }} | {{ app_name }}{% endblock %}
+{% block page_title %}{{ contact.full_name }}{% endblock %}
+{% block page_subtitle %}<div class="text-muted small">{{ contact.designation }}{% if contact.department %} &bull; {{ contact.department }}{% endif %}</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <a href="{{ url_for('contacts.list_contacts') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Contacts
+  </a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('leads.create_lead', institution_id=contact.institution_id, contact_id=contact.id) }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-plus-lg me-1"></i> Create Lead
+    </a>
+    <a href="{{ url_for('contacts.edit_contact', contact_id=contact.id) }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-pencil me-1"></i> Edit
+    </a>
+    <button type="button"
+            class="btn btn-sm btn-outline-danger"
+            data-bs-toggle="modal"
+            data-bs-target="#cbDeleteModal"
+            data-delete-url="{{ url_for('contacts.delete_contact', contact_id=contact.id) }}"
+            data-delete-name="{{ contact.full_name }}">
+      <i class="bi bi-trash me-1"></i> Delete
+    </button>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="cb-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Contact Details</h2>
+      <dl class="row small mb-0">
+        <dt class="col-sm-4 text-muted">Institution</dt>
+        <dd class="col-sm-8">
+          {% if institution %}
+            <a href="{{ url_for('institutions.detail_institution', inst_id=institution.id) }}" class="text-decoration-none fw-semibold">{{ institution.name }}</a>
+          {% else %}
+            {{ contact.institution_name or '—' }}
+          {% endif %}
+        </dd>
+
+        <dt class="col-sm-4 text-muted">Designation</dt>
+        <dd class="col-sm-8">{{ contact.designation }}</dd>
+
+        <dt class="col-sm-4 text-muted">Department</dt>
+        <dd class="col-sm-8">{{ contact.department or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Email</dt>
+        <dd class="col-sm-8">{{ contact.email or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Phone</dt>
+        <dd class="col-sm-8">{{ contact.phone or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">LinkedIn</dt>
+        <dd class="col-sm-8">
+          {% if contact.linkedin_url %}
+            <a href="{{ contact.linkedin_url }}" target="_blank" rel="noopener noreferrer">View Profile</a>
+          {% else %}—{% endif %}
+        </dd>
+
+        <dt class="col-sm-4 text-muted">Notes</dt>
+        <dd class="col-sm-8">{{ contact.notes or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Added</dt>
+        <dd class="col-sm-8 mb-0">{{ contact.created_at|format_dt }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cb-card">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Associated Leads ({{ leads|length }})</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead>
+            <tr>
+              <th>Lead Title</th>
+              <th>Status</th>
+              <th>Assigned To</th>
+              <th>Next Follow-up</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for l in leads %}
+            <tr>
+              <td><a href="{{ url_for('leads.detail_lead', lead_id=l.id) }}" class="fw-semibold text-decoration-none">{{ l.title }}</a></td>
+              <td><span class="badge bg-primary-subtle text-primary">{{ l.status }}</span></td>
+              <td class="small">{{ l.assigned_to_name }}</td>
+              <td class="small text-muted">{{ l.next_followup_date or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4 small">No leads linked to this contact yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
