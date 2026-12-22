@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Leads | {{ app_name }}{% endblock %}
+{% block page_title %}Outreach Leads Pipeline{% endblock %}
+{% block page_subtitle %}
+  <div class="text-muted small">
+    {% if admin_view %}Organization-wide institutional leads &amp; assignments{% else %}Leads assigned to you or created by you{% endif %}
+  </div>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="text-muted small">Showing <strong>{{ leads|length }}</strong> of {{ total_count }} accessible leads</div>
+  <a href="{{ url_for('leads.create_lead') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg me-1"></i> Create Lead
+  </a>
+</div>
+
+<div class="cb-card p-3 mb-3">
+  <form method="GET" action="{{ url_for('leads.list_leads') }}" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Lead title, institution, contact, notes...">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for s in lead_statuses %}
+          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% if admin_view %}
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Assigned Employee</label>
+      <select name="assigned_to" class="form-select form-select-sm">
+        <option value="">All Team Members</option>
+        {% for emp in employees %}
+          <option value="{{ emp.uid }}" {% if assignee_filter == emp.uid %}selected{% endif %}>{{ emp.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+      <a href="{{ url_for('leads.list_leads') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="cb-card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th>Lead Title</th>
+          <th>Institution</th>
+          <th>Contact</th>
+          <th>Status</th>
+          <th>Assigned To</th>
+          <th>Next Follow-up</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lead in leads %}
+        <tr>
+          <td>
+            <a href="{{ url_for('leads.detail_lead', lead_id=lead.id) }}" class="fw-semibold text-decoration-none text-dark">
+              {{ lead.title }}
+            </a>
+          </td>
+          <td class="small">
+            {% if lead.institution_id %}
+              <a href="{{ url_for('institutions.detail_institution', inst_id=lead.institution_id) }}" class="text-decoration-none">{{ lead.institution_name }}</a>
+            {% else %}
+              <span class="text-muted">{{ lead.institution_name or '—' }}</span>
+            {% endif %}
+          </td>
+          <td class="small text-muted">{{ lead.contact_name or '—' }}</td>
+          <td>
+            {% set color = lead_status_colors.get(lead.status, 'secondary') %}
+            <span class="badge {% if color in ['indigo', 'orange'] %}badge-status-{{ color }}{% else %}bg-{{ color }}-subtle text-{{ color }}-emphasis{% endif %}">
+              {{ lead.status }}
+            </span>
+          </td>
+          <td class="small">{{ lead.assigned_to_name }}</td>
+          <td class="small text-muted">{{ lead.next_followup_date or '—' }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('leads.detail_lead', lead_id=lead.id) }}" class="btn btn-sm btn-outline-secondary" title="View &amp; History">
+              <i class="bi bi-eye"></i>
+            </a>
+            <a href="{{ url_for('leads.edit_lead', lead_id=lead.id) }}" class="btn btn-sm btn-outline-primary" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </a>
+            {% if is_admin_user or lead.created_by == current_user.uid %}
+            <button type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    title="Delete"
+                    data-bs-toggle="modal"
+                    data-bs-target="#cbDeleteModal"
+                    data-delete-url="{{ url_for('leads.delete_lead', lead_id=lead.id) }}"
+                    data-delete-name="{{ lead.title }}">
+              <i class="bi bi-trash"></i>
+            </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center py-5 text-muted">
+            <i class="bi bi-kanban fs-2 d-block mb-2 opacity-50"></i>
+            No leads found matching your criteria.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

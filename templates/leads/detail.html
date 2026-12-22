@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}{{ lead.title }} | {{ app_name }}{% endblock %}
+{% block page_title %}{{ lead.title }}{% endblock %}
+{% block page_subtitle %}<div class="text-muted small">{{ lead.institution_name }}{% if lead.contact_name %} &bull; {{ lead.contact_name }}{% endif %}</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <a href="{{ url_for('leads.list_leads') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Leads
+  </a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('leads.edit_lead', lead_id=lead.id) }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-pencil me-1"></i> Edit Lead
+    </a>
+    {% if is_admin_user or lead.created_by == current_user.uid %}
+    <button type="button"
+            class="btn btn-sm btn-outline-danger"
+            data-bs-toggle="modal"
+            data-bs-target="#cbDeleteModal"
+            data-delete-url="{{ url_for('leads.delete_lead', lead_id=lead.id) }}"
+            data-delete-name="{{ lead.title }}">
+      <i class="bi bi-trash me-1"></i> Delete
+    </button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Left: Lead Overview & Quick Status Update -->
+  <div class="col-lg-5">
+    <div class="cb-card p-4 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Lead Summary</h2>
+        {% set color = lead_status_colors.get(lead.status, 'secondary') %}
+        <span class="badge {% if color in ['indigo', 'orange'] %}badge-status-{{ color }}{% else %}bg-{{ color }}-subtle text-{{ color }}-emphasis{% endif %} px-2 py-1">
+          {{ lead.status }}
+        </span>
+      </div>
+
+      <dl class="row small mb-0">
+        <dt class="col-sm-4 text-muted">Institution</dt>
+        <dd class="col-sm-8">
+          {% if institution %}
+            <a href="{{ url_for('institutions.detail_institution', inst_id=institution.id) }}" class="fw-semibold text-decoration-none">{{ institution.name }}</a>
+          {% else %}
+            {{ lead.institution_name or '—' }}
+          {% endif %}
+        </dd>
+
+        <dt class="col-sm-4 text-muted">Primary Contact</dt>
+        <dd class="col-sm-8">
+          {% if contact %}
+            <a href="{{ url_for('contacts.detail_contact', contact_id=contact.id) }}" class="fw-semibold text-decoration-none">{{ contact.full_name }}</a>
+            <div class="text-muted">{{ contact.designation }}</div>
+          {% else %}
+            {{ lead.contact_name or '—' }}
+          {% endif %}
+        </dd>
+
+        <dt class="col-sm-4 text-muted">Assigned To</dt>
+        <dd class="col-sm-8">{{ lead.assigned_to_name }}</dd>
+
+        <dt class="col-sm-4 text-muted">Next Follow-up</dt>
+        <dd class="col-sm-8">{{ lead.next_followup_date or 'Not scheduled' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Notes</dt>
+        <dd class="col-sm-8">{{ lead.notes or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Created</dt>
+        <dd class="col-sm-8 mb-0">{{ lead.created_at|format_dt }}</dd>
+      </dl>
+    </div>
+
+    <!-- Quick Status Transition -->
+    <div class="cb-card p-4">
+      <h2 class="h6 fw-bold mb-3">Update Status &amp; Follow-up</h2>
+      <form method="POST" action="{{ url_for('leads.update_lead_status', lead_id=lead.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="mb-3">
+          <label for="quickStatus" class="form-label small fw-semibold">Status</label>
+          <select id="quickStatus" name="status" class="form-select form-select-sm">
+            {% for s in lead_statuses %}
+              <option value="{{ s }}" {% if lead.status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label for="quickFollowup" class="form-label small fw-semibold">Next Follow-up Date</label>
+          <input type="date" id="quickFollowup" name="next_followup_date" class="form-control form-control-sm" value="{{ lead.next_followup_date or '' }}">
+        </div>
+
+        <div class="mb-3">
+          <label for="status_note" class="form-label small fw-semibold">Update Note (Optional)</label>
+          <input type="text" id="status_note" name="status_note" class="form-control form-control-sm" placeholder="Reason or outcome of call/meeting...">
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm w-100">Update Pipeline Status</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right: Add Note & Lead History Timeline -->
+  <div class="col-lg-7">
+    <div class="cb-card p-4 mb-3">
+      <h2 class="h6 fw-bold mb-3">Add Activity Note</h2>
+      <form method="POST" action="{{ url_for('leads.add_lead_note', lead_id=lead.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <textarea name="note" rows="2" class="form-control form-control-sm" placeholder="Log call summary, institutional feedback, or next action..." required></textarea>
+        </div>
+        <div class="d-flex justify-content-end">
+          <button type="submit" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-journal-plus me-1"></i> Add Note to History
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="cb-card p-4">
+      <h2 class="h6 fw-bold mb-3">Lead History ({{ history|length }})</h2>
+      {% if history %}
+        <ul class="cb-timeline">
+          {% for entry in history %}
+            <li class="cb-timeline-item">
+              <span class="cb-timeline-dot"></span>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="badge bg-light text-secondary border text-uppercase" style="font-size: 0.68rem;">
+                  {{ entry.event_type|replace('_', ' ') }}
+                </span>
+                <span class="text-muted" style="font-size: 0.75rem;">{{ entry.timestamp|format_dt }}</span>
+              </div>
+              <div class="small text-dark">{{ entry.details }}</div>
+              <div class="text-muted" style="font-size: 0.75rem;">By {{ entry.actor_name }}</div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted small mb-0">No history events recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

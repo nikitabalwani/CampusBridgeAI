@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# Flask & Local Dev Data
+instance/
+*.db
+*.sqlite
+.env
+.env.*
+!.env.example
+
+# Firebase & Secrets
+*firebase-adminsdk*.json
+serviceAccountKey.json
+credentials/
+*.pem
+*.key
+
+# Uploads & Logs
+uploads/*
+!uploads/.gitkeep
+*.log
+
+# Testing & IDE
+.pytest_cache/
+.pytest_cache*
+.coverage
+htmlcov/
+.vscode/
+.idea/

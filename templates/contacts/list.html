@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Contacts | {{ app_name }}{% endblock %}
+{% block page_title %}Institutional Contacts{% endblock %}
+{% block page_subtitle %}<div class="text-muted small">HODs, Professors, Placement Coordinators, TPOs, and College Directors</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="text-muted small">Showing <strong>{{ contacts|length }}</strong> of {{ total_count }} contacts</div>
+  <a href="{{ url_for('contacts.create_contact') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-person-plus me-1"></i> Add Contact
+  </a>
+</div>
+
+<div class="cb-card p-3 mb-3">
+  <form method="GET" action="{{ url_for('contacts.list_contacts') }}" class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, email, phone, department...">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Institution</label>
+      <select name="institution_id" class="form-select form-select-sm">
+        <option value="">All Institutions</option>
+        {% for inst in institutions %}
+          <option value="{{ inst.id }}" {% if institution_filter == inst.id %}selected{% endif %}>{{ inst.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Designation</label>
+      <select name="designation" class="form-select form-select-sm">
+        <option value="">All Designations</option>
+        {% for d in contact_designations %}
+          <option value="{{ d }}" {% if designation_filter == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+      <a href="{{ url_for('contacts.list_contacts') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="cb-card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th>Full Name</th>
+          <th>Designation &amp; Dept</th>
+          <th>Institution</th>
+          <th>Email / Phone</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in contacts %}
+        <tr>
+          <td>
+            <a href="{{ url_for('contacts.detail_contact', contact_id=c.id) }}" class="fw-semibold text-decoration-none text-dark">
+              {{ c.full_name }}
+            </a>
+          </td>
+          <td>
+            <span class="badge bg-primary-subtle text-primary">{{ c.designation }}</span>
+            {% if c.department %}<div class="text-muted small">{{ c.department }}</div>{% endif %}
+          </td>
+          <td class="small">
+            {% if c.institution_id %}
+              <a href="{{ url_for('institutions.detail_institution', inst_id=c.institution_id) }}" class="text-decoration-none">{{ c.institution_name }}</a>
+            {% else %}
+              <span class="text-muted">{{ c.institution_name or '—' }}</span>
+            {% endif %}
+          </td>
+          <td class="small">
+            <div>{{ c.email or '—' }}</div>
+            <div class="text-muted">{{ c.phone or '' }}</div>
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('contacts.detail_contact', contact_id=c.id) }}" class="btn btn-sm btn-outline-secondary" title="View">
+              <i class="bi bi-eye"></i>
+            </a>
+            <a href="{{ url_for('contacts.edit_contact', contact_id=c.id) }}" class="btn btn-sm btn-outline-primary" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    title="Delete"
+                    data-bs-toggle="modal"
+                    data-bs-target="#cbDeleteModal"
+                    data-delete-url="{{ url_for('contacts.delete_contact', contact_id=c.id) }}"
+                    data-delete-name="{{ c.full_name }}">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="text-center py-5 text-muted">
+            <i class="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
+            No contacts found matching your criteria.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

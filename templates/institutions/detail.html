@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}{{ institution.name }} | {{ app_name }}{% endblock %}
+{% block page_title %}{{ institution.name }}{% endblock %}
+{% block page_subtitle %}<div class="text-muted small">{{ institution.institution_type }} &bull; {{ institution.city }}, {{ institution.state }}</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <a href="{{ url_for('institutions.list_institutions') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Institutions
+  </a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('contacts.create_contact', institution_id=institution.id) }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-person-plus me-1"></i> Add Contact
+    </a>
+    <a href="{{ url_for('leads.create_lead', institution_id=institution.id) }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-plus-lg me-1"></i> Create Lead
+    </a>
+    <a href="{{ url_for('institutions.edit_institution', inst_id=institution.id) }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-pencil me-1"></i> Edit
+    </a>
+    <button type="button"
+            class="btn btn-sm btn-outline-danger"
+            data-bs-toggle="modal"
+            data-bs-target="#cbDeleteModal"
+            data-delete-url="{{ url_for('institutions.delete_institution', inst_id=institution.id) }}"
+            data-delete-name="{{ institution.name }}">
+      <i class="bi bi-trash me-1"></i> Delete
+    </button>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="cb-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Institution Profile</h2>
+      <dl class="row small mb-0">
+        <dt class="col-sm-4 text-muted">Type</dt>
+        <dd class="col-sm-8">{{ institution.institution_type }}</dd>
+
+        <dt class="col-sm-4 text-muted">Affiliation</dt>
+        <dd class="col-sm-8">{{ institution.university_affiliation or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Location</dt>
+        <dd class="col-sm-8">{{ institution.city }}, {{ institution.state }}</dd>
+
+        <dt class="col-sm-4 text-muted">Email</dt>
+        <dd class="col-sm-8">{{ institution.email or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Phone</dt>
+        <dd class="col-sm-8">{{ institution.phone or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Website</dt>
+        <dd class="col-sm-8">
+          {% if institution.website %}
+            <a href="{{ institution.website }}" target="_blank" rel="noopener noreferrer">{{ institution.website }}</a>
+          {% else %}—{% endif %}
+        </dd>
+
+        <dt class="col-sm-4 text-muted">Address</dt>
+        <dd class="col-sm-8">{{ institution.address or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Notes</dt>
+        <dd class="col-sm-8">{{ institution.notes or '—' }}</dd>
+
+        <dt class="col-sm-4 text-muted">Added</dt>
+        <dd class="col-sm-8 mb-0">{{ institution.created_at|format_dt }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cb-card mb-3">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Contacts ({{ contacts|length }})</h2>
+        <a href="{{ url_for('contacts.create_contact', institution_id=institution.id) }}" class="small text-decoration-none">+ Add Contact</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Designation</th>
+              <th>Email / Phone</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in contacts %}
+            <tr>
+              <td><a href="{{ url_for('contacts.detail_contact', contact_id=c.id) }}" class="fw-semibold text-decoration-none">{{ c.full_name }}</a></td>
+              <td class="small">{{ c.designation }}{% if c.department %} &bull; {{ c.department }}{% endif %}</td>
+              <td class="small text-muted">{{ c.email or c.phone or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-3 small">No contacts linked to this institution yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="cb-card">
+      <div class="cb-card-header">
+        <h2 class="h6 fw-bold mb-0">Partnership Leads ({{ leads|length }})</h2>
+        <a href="{{ url_for('leads.create_lead', institution_id=institution.id) }}" class="small text-decoration-none">+ Create Lead</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead>
+            <tr>
+              <th>Lead Title</th>
+              <th>Status</th>
+              <th>Owner</th>
+              <th>Follow-up</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for l in leads %}
+            <tr>
+              <td><a href="{{ url_for('leads.detail_lead', lead_id=l.id) }}" class="fw-semibold text-decoration-none">{{ l.title }}</a></td>
+              <td>
+                {% set color = lead_status_colors.get(l.status, 'secondary') %}
+                <span class="badge {% if color in ['indigo', 'orange'] %}badge-status-{{ color }}{% else %}bg-{{ color }}-subtle text-{{ color }}-emphasis{% endif %}">
+                  {{ l.status }}
+                </span>
+              </td>
+              <td class="small">{{ l.assigned_to_name }}</td>
+              <td class="small text-muted">{{ l.next_followup_date or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-3 small">No leads linked to this institution yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

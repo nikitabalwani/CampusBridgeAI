@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Team &amp; Roles | {{ app_name }}{% endblock %}
+{% block page_title %}Team &amp; Role Management{% endblock %}
+{% block page_subtitle %}<div class="text-muted small">Manage organizational access and Admin / Employee permissions</div>{% endblock %}
+
+{% block content %}
+<div class="cb-card">
+  <div class="cb-card-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Registered Users ({{ users|length }})</h2>
+    </div>
+    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Admin Only</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Joined</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for user in users %}
+        <tr>
+          <td class="fw-semibold">
+            {{ user.full_name }}
+            {% if user.uid == current_user.uid %}
+              <span class="badge bg-light text-secondary border ms-1">You</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ user.email }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('auth.update_user_role', uid=user.uid) }}" class="d-inline-flex align-items-center gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="role" class="form-select form-select-sm" style="width: 130px;" {% if user.uid == current_user.uid %}disabled{% endif %}>
+                {% for r in roles_list %}
+                  <option value="{{ r }}" {% if user.role == r %}selected{% endif %}>{{ r|title }}</option>
+                {% endfor %}
+              </select>
+              {% if user.uid != current_user.uid %}
+                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+              {% endif %}
+            </form>
+          </td>
+          <td>
+            {% if user.get('is_active', True) %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+            {% else %}
+              <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Deactivated</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small">{{ user.created_at|format_dt(true) }}</td>
+          <td class="text-end">
+            {% if user.uid != current_user.uid %}
+              <form method="POST" action="{{ url_for('auth.toggle_user_active', uid=user.uid) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if user.get('is_active', True) %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
+                {% else %}
+                  <button type="submit" class="btn btn-sm btn-outline-success">Activate</button>
+                {% endif %}
+              </form>
+            {% else %}
+              <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center py-4 text-muted">No users registered yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
