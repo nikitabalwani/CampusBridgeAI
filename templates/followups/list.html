@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Follow-ups | {{ app_name }}{% endblock %}
+{% block page_title %}Follow-up Management{% endblock %}
+{% block page_subtitle %}
+  <div class="text-muted small">
+    {% if admin_view %}Organization-wide outreach reminders &amp; overdue tracking{% else %}Follow-ups assigned to you or created by you{% endif %}
+  </div>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('followups.list_followups', bucket='all') }}" class="btn btn-sm {% if bucket == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+      All ({{ summary.total }})
+    </a>
+    <a href="{{ url_for('followups.list_followups', bucket='overdue') }}" class="btn btn-sm {% if bucket == 'overdue' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+      <i class="bi bi-exclamation-circle me-1"></i> Overdue ({{ summary.overdue }})
+    </a>
+    <a href="{{ url_for('followups.list_followups', bucket='today') }}" class="btn btn-sm {% if bucket == 'today' %}btn-warning{% else %}btn-outline-secondary{% endif %}">
+      Due Today ({{ summary.due_today }})
+    </a>
+    <a href="{{ url_for('followups.list_followups', bucket='upcoming') }}" class="btn btn-sm {% if bucket == 'upcoming' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+      Upcoming
+    </a>
+    <a href="{{ url_for('followups.list_followups', bucket='completed') }}" class="btn btn-sm {% if bucket == 'completed' %}btn-success{% else %}btn-outline-secondary{% endif %}">
+      Completed ({{ summary.completed }})
+    </a>
+  </div>
+
+  <a href="{{ url_for('followups.create_followup') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-calendar-plus me-1"></i> Add Follow-up
+  </a>
+</div>
+
+{% if summary.overdue > 0 %}
+<div class="alert alert-danger border-0 shadow-sm d-flex justify-content-between align-items-center py-2 px-3 mb-3">
+  <div class="small">
+    <i class="bi bi-alarm me-1"></i>
+    <strong>{{ summary.overdue }} overdue follow-up(s)</strong> require immediate attention.
+  </div>
+  <a href="{{ url_for('followups.list_followups', bucket='overdue') }}" class="btn btn-sm btn-danger">View Overdue</a>
+</div>
+{% endif %}
+
+<!-- Filter Bar -->
+<div class="cb-card p-3 mb-3">
+  <form method="GET" action="{{ url_for('followups.list_followups') }}" class="row g-2 align-items-end">
+    <input type="hidden" name="bucket" value="{{ bucket }}">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Title, institution, contact, reminder...">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Priority</label>
+      <select name="priority" class="form-select form-select-sm">
+        <option value="">All Priorities</option>
+        {% for p in followup_priorities %}
+          <option value="{{ p }}" {% if priority_filter == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% if admin_view %}
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Assigned Employee</label>
+      <select name="assigned_to" class="form-select form-select-sm">
+        <option value="">All Team Members</option>
+        {% for emp in employees %}
+          <option value="{{ emp.uid }}" {% if assignee_filter == emp.uid %}selected{% endif %}>{{ emp.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+      <a href="{{ url_for('followups.list_followups') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Follow-ups Table -->
+<div class="cb-card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th>Task &amp; Reminder</th>
+          <th>Institution / Contact</th>
+          <th>Due Date</th>
+          <th>Priority</th>
+          <th>Assigned To</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in followups %}
+        <tr class="{% if f.is_overdue %}table-danger{% endif %}">
+          <td>
+            <div class="fw-semibold {% if f.status == 'Completed' %}text-decoration-line-through text-muted{% else %}text-dark{% endif %}">
+              {{ f.title }}
+            </div>
+            {% if f.lead_title %}
+              <div class="small">
+                Lead: <a href="{{ url_for('leads.detail_lead', lead_id=f.lead_id) }}" class="text-decoration-none">{{ f.lead_title }}</a>
+              </div>
+            {% endif %}
+            {% if f.reminder_note %}
+              <div class="text-muted small">{{ f.reminder_note }}</div>
+            {% endif %}
+          </td>
+          <td class="small">
+            <div>{{ f.institution_name or '—' }}</div>
+            <div class="text-muted">{{ f.contact_name or '' }}</div>
+          </td>
+          <td class="small">
+            <div class="fw-semibold {% if f.is_overdue %}text-danger{% endif %}">
+              {{ f.due_date }}
+              {% if f.reminder_time %}<span class="text-muted fw-normal">{{ f.reminder_time }}</span>{% endif %}
+            </div>
+            {% if f.is_overdue %}
+              <span class="badge bg-danger">Overdue</span>
+            {% elif f.is_due_today %}
+              <span class="badge bg-warning text-dark">Due Today</span>
+            {% endif %}
+          </td>
+          <td>
+            {% set pcolor = followup_priority_colors.get(f.priority, 'secondary') %}
+            <span class="badge bg-{{ pcolor }}-subtle text-{{ pcolor }}-emphasis border border-{{ pcolor }}-subtle">
+              {{ f.priority }}
+            </span>
+          </td>
+          <td class="small">{{ f.assigned_to_name }}</td>
+          <td>
+            {% if f.status == 'Completed' %}
+              <span class="badge bg-success-subtle text-success border border-success-subtle">Completed</span>
+            {% elif f.status == 'In Progress' %}
+              <span class="badge bg-primary-subtle text-primary border border-primary-subtle">In Progress</span>
+            {% else %}
+              <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Pending</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if f.status != 'Completed' %}
+              <form method="POST" action="{{ url_for('followups.complete_followup', followup_id=f.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-success" title="Mark Completed">
+                  <i class="bi bi-check2-circle"></i>
+                </button>
+              </form>
+            {% else %}
+              <form method="POST" action="{{ url_for('followups.reopen_followup', followup_id=f.id) }}" class="d-inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Reopen">
+                  <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
+              </form>
+            {% endif %}
+
+            {% if f.contact_id or f.institution_id %}
+              <a href="{{ url_for('communications.whatsapp_hub', institution_id=f.institution_id, contact_id=f.contact_id, lead_id=f.lead_id) }}"
+                 class="btn btn-sm btn-outline-success" title="Draft WhatsApp Follow-up">
+                <i class="bi bi-whatsapp"></i>
+              </a>
+            {% endif %}
+
+            <a href="{{ url_for('followups.edit_followup', followup_id=f.id) }}" class="btn btn-sm btn-outline-primary" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </a>
+
+            {% if is_admin_user or f.created_by == current_user.uid %}
+              <button type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      title="Delete"
+                      data-bs-toggle="modal"
+                      data-bs-target="#cbDeleteModal"
+                      data-delete-url="{{ url_for('followups.delete_followup', followup_id=f.id) }}"
+                      data-delete-name="{{ f.title }}">
+                <i class="bi bi-trash"></i>
+              </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center py-5 text-muted">
+            <i class="bi bi-calendar-check fs-2 d-block mb-2 opacity-50"></i>
+            No follow-ups found matching your criteria.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

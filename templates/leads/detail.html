@@ -8,7 +8,16 @@
   <a href="{{ url_for('leads.list_leads') }}" class="btn btn-sm btn-outline-secondary">
     <i class="bi bi-arrow-left me-1"></i> Back to Leads
   </a>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('followups.create_followup', lead_id=lead.id) }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-calendar-plus me-1"></i> Schedule Follow-up
+    </a>
+    <a href="{{ url_for('communications.whatsapp_hub', lead_id=lead.id) }}" class="btn btn-sm btn-outline-success">
+      <i class="bi bi-whatsapp me-1"></i> WhatsApp
+    </a>
+    <a href="{{ url_for('communications.ai_assistant', lead_id=lead.id, tab='analysis') }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-stars me-1"></i> AI Analysis
+    </a>
     <a href="{{ url_for('leads.edit_lead', lead_id=lead.id) }}" class="btn btn-sm btn-primary">
       <i class="bi bi-pencil me-1"></i> Edit Lead
     </a>

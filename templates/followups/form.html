@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Add' }} Follow-up | {{ app_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Follow-up' if is_edit else 'Schedule New Follow-up' }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('followups.list_followups') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Follow-ups
+  </a>
+</div>
+
+<div class="cb-card p-4" style="max-width: 840px;">
+  <form method="POST" action="{{ url_for('followups.edit_followup', followup_id=followup.id) if is_edit else url_for('followups.create_followup') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row g-3">
+      <div class="col-md-12">
+        <label for="title" class="form-label fw-semibold small">Follow-up Title / Action <span class="text-danger">*</span></label>
+        <input type="text" id="title" name="title" class="form-control" value="{{ followup.get('title', '') }}" placeholder="e.g. Confirm MoU review meeting with TPO" required>
+      </div>
+
+      <div class="col-md-4">
+        <label for="due_date" class="form-label fw-semibold small">Follow-up Date <span class="text-danger">*</span></label>
+        <input type="date" id="due_date" name="due_date" class="form-control" value="{{ followup.get('due_date', '') }}" required>
+      </div>
+
+      <div class="col-md-4">
+        <label for="reminder_time" class="form-label fw-semibold small">Reminder Time</label>
+        <input type="time" id="reminder_time" name="reminder_time" class="form-control" value="{{ followup.get('reminder_time', '') }}">
+      </div>
+
+      <div class="col-md-4">
+        <label for="priority" class="form-label fw-semibold small">Priority <span class="text-danger">*</span></label>
+        <select id="priority" name="priority" class="form-select" required>
+          {% for p in followup_priorities %}
+            <option value="{{ p }}" {% if followup.get('priority', 'Medium') == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="institution_id" class="form-label fw-semibold small">Institution</label>
+        <select id="institution_id" name="institution_id" class="form-select">
+          <option value="">None / General</option>
+          {% for inst in institutions %}
+            <option value="{{ inst.id }}" {% if followup.get('institution_id') == inst.id %}selected{% endif %}>
+              {{ inst.name }} ({{ inst.city }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="contact_id" class="form-label fw-semibold small">Contact</label>
+        <select id="contact_id" name="contact_id" class="form-select">
+          <option value="">None</option>
+          {% for c in contacts %}
+            <option value="{{ c.id }}" {% if followup.get('contact_id') == c.id %}selected{% endif %}>
+              {{ c.full_name }} ({{ c.institution_name }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="lead_id" class="form-label fw-semibold small">Linked Lead</label>
+        <select id="lead_id" name="lead_id" class="form-select">
+          <option value="">None</option>
+          {% for l in leads %}
+            <option value="{{ l.id }}" {% if followup.get('lead_id') == l.id %}selected{% endif %}>
+              {{ l.title }} ({{ l.status }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-3">
+        <label for="status" class="form-label fw-semibold small">Status</label>
+        <select id="status" name="status" class="form-select">
+          {% for s in followup_statuses %}
+            <option value="{{ s }}" {% if followup.get('status', 'Pending') == s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-3">
+        <label for="assigned_to" class="form-label fw-semibold small">Assigned Employee</label>
+        {% if is_admin_user %}
+          <select id="assigned_to" name="assigned_to" class="form-select">
+            {% for emp in employees %}
+              <option value="{{ emp.uid }}" {% if followup.get('assigned_to') == emp.uid %}selected{% endif %}>
+                {{ emp.full_name }}
+              </option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <input type="text" class="form-control" value="{{ followup.get('assigned_to_name') or current_user.full_name }}" disabled>
+        {% endif %}
+      </div>
+
+      <div class="col-md-12">
+        <label for="reminder_note" class="form-label fw-semibold small">Reminder Notes / Agenda</label>
+        <textarea id="reminder_note" name="reminder_note" rows="3" class="form-control" placeholder="Key talking points, proposal deck link, or call reminder...">{{ followup.get('reminder_note', '') }}</textarea>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+      <a href="{{ url_for('followups.list_followups') }}" class="btn btn-light">Cancel</a>
+      <button type="submit" class="btn btn-primary px-4">
+        {{ 'Save Changes' if is_edit else 'Schedule Follow-up' }}
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

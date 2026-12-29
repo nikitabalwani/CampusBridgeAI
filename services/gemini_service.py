@@ -134,22 +134,24 @@ class GeminiService:
             )
         return cls(api_key=api_key, model=model, use_search_grounding=grounding)
 
-    def _call_gemini(
+    def _call_gemini_raw(
         self,
         prompt: str,
         model_name: str,
         attach_search_tool: bool,
+        json_mode: bool = True,
+        temperature: float = 0.1,
         timeout: int = 30,
-    ) -> tuple[dict[str, Any], list[dict[str, str]], int]:
+    ) -> tuple[str, list[dict[str, str]], int, str]:
         url = f"{GEMINI_API_BASE}/{model_name}:generateContent"
-        gen_config: dict[str, Any] = {"temperature": 0.1}
+        gen_config: dict[str, Any] = {"temperature": temperature}
         body: dict[str, Any] = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": gen_config,
         }
         if attach_search_tool:
             body["tools"] = [{"google_search": {}}]
-        else:
+        elif json_mode:
             gen_config["responseMimeType"] = "application/json"
 
         try:
@@ -174,7 +176,7 @@ class GeminiService:
 
         if resp.status_code != 200:
             err_msg = payload.get("error", {}).get("message") or f"HTTP {resp.status_code}"
-            return {"_error": err_msg}, [], resp.status_code
+            return "", [], resp.status_code, err_msg
 
         candidates = payload.get("candidates") or []
         if not candidates:
@@ -182,9 +184,79 @@ class GeminiService:
 
         parts = (candidates[0].get("content") or {}).get("parts") or []
         text = "\n".join(p.get("text", "") for p in parts if p.get("text"))
-        parsed = _extract_json_object(text)
         sources = _extract_grounding_sources(payload)
-        return parsed, sources, 200
+        return text, sources, 200, ""
+
+    def _call_gemini(
+        self,
+        prompt: str,
+        model_name: str,
+        attach_search_tool: bool,
+        timeout: int = 30,
+    ) -> tuple[dict[str, Any], list[dict[str, str]], int]:
+        text, sources, status, err_msg = self._call_gemini_raw(
+            prompt=prompt,
+            model_name=model_name,
+            attach_search_tool=attach_search_tool,
+            json_mode=not attach_search_tool,
+            temperature=0.1,
+            timeout=timeout,
+        )
+        if status != 200:
+            return {"_error": err_msg}, [], status
+        return _extract_json_object(text), sources, 200
+
+    def _candidate_models(self) -> list[str]:
+        models: list[str] = []
+        for m in (
+            self.model,
+            "gemini-3.5-flash-lite",
+            "gemini-3.6-flash",
+            "gemini-3.1-flash-lite",
+        ):
+            if m and m not in models:
+                models.append(m)
+        return models
+
+    def _generate_json_with_fallback(
+        self, prompt: str, temperature: float = 0.3, timeout: int = 30
+    ) -> dict[str, Any]:
+        last_err = "Unknown Gemini error"
+        for m_name in self._candidate_models():
+            text, _, status, err_msg = self._call_gemini_raw(
+                prompt=prompt,
+                model_name=m_name,
+                attach_search_tool=False,
+                json_mode=True,
+                temperature=temperature,
+                timeout=timeout,
+            )
+            if status == 200:
+                return _extract_json_object(text)
+            last_err = err_msg or f"HTTP {status}"
+            if status not in {404, 429}:
+                break
+        raise GeminiServiceError(f"Gemini API error: {last_err}")
+
+    def _generate_text_with_fallback(
+        self, prompt: str, temperature: float = 0.4, timeout: int = 30
+    ) -> str:
+        last_err = "Unknown Gemini error"
+        for m_name in self._candidate_models():
+            text, _, status, err_msg = self._call_gemini_raw(
+                prompt=prompt,
+                model_name=m_name,
+                attach_search_tool=False,
+                json_mode=False,
+                temperature=temperature,
+                timeout=timeout,
+            )
+            if status == 200:
+                return text.strip()
+            last_err = err_msg or f"HTTP {status}"
+            if status not in {404, 429}:
+                break
+        raise GeminiServiceError(f"Gemini API error: {last_err}")
 
     def _generate_grounded(
         self,
@@ -580,3 +652,198 @@ Return ONLY a valid JSON object:
             },
             "sources": sources,
         }
+
+    # --- Module 9: Gemini AI Outreach & CRM Intelligence ---
+
+    def generate_email(
+        self,
+        institution_name: str,
+        contact_name: str = "",
+        designation: str = "",
+        purpose: str = "Workshop Invitation",
+        key_points: str = "",
+        sender_name: str = "CampusBridge AI Team",
+    ) -> dict[str, str]:
+        """Generate a professional institutional outreach email with subject and body."""
+        recipient = clean_str(contact_name) or "Sir/Madam"
+        desig_line = f" ({clean_str(designation)})" if clean_str(designation) else ""
+        prompt = f"""Write a concise, professional institutional outreach email for an educational partnership CRM.
+Institution: {clean_str(institution_name) or "Partner Institution"}
+Recipient: {recipient}{desig_line}
+Purpose: {clean_str(purpose) or "Partnership Outreach"}
+Key points / context: {clean_str(key_points) or "Introduce industry-aligned student workshops and placement collaboration."}
+Sender: {clean_str(sender_name)}
+
+Return ONLY a JSON object with keys "subject" and "body" (plain text email body with clear paragraphs and signature; no square-bracket placeholders like [Date])."""
+        data = self._generate_json_with_fallback(prompt, temperature=0.4)
+        return {
+            "subject": clean_str(data.get("subject")) or f"{purpose} - {institution_name}",
+            "body": clean_str(data.get("body")),
+        }
+
+    def generate_whatsapp_message(
+        self,
+        institution_name: str,
+        contact_name: str = "",
+        designation: str = "",
+        purpose: str = "Initial Outreach",
+        lead_status: str = "",
+        custom_context: str = "",
+        sender_name: str = "CampusBridge AI Team",
+    ) -> dict[str, str]:
+        """Generate a concise, polite, WhatsApp-ready outreach or follow-up message."""
+        recipient = clean_str(contact_name) or "Sir/Ma'am"
+        desig = f" ({clean_str(designation)})" if clean_str(designation) else ""
+        prompt = f"""Write a short, respectful, professional WhatsApp message (60-110 words) for college/institutional outreach.
+Institution: {clean_str(institution_name) or "your institution"}
+Contact: {recipient}{desig}
+Purpose: {clean_str(purpose)}
+Lead Stage: {clean_str(lead_status) or "Active Outreach"}
+Additional Context: {clean_str(custom_context) or "Propose a brief 15-minute call regarding student skill workshops and campus partnerships."}
+Sender Name: {clean_str(sender_name)}
+
+Rules:
+- Keep it warm, scannable, and mobile-friendly (max 2-3 short paragraphs).
+- Do NOT include [placeholder] brackets.
+- Return ONLY a JSON object: {{"message": "..."}}."""
+        data = self._generate_json_with_fallback(prompt, temperature=0.45)
+        return {"message": clean_str(data.get("message"))}
+
+    def generate_workshop_proposal(
+        self,
+        institution_name: str,
+        topic: str,
+        target_audience: str = "Undergraduate Engineering & Degree Students",
+        duration: str = "1 Day (6 Hours)",
+        extra_notes: str = "",
+    ) -> dict[str, str]:
+        """Generate a structured institutional workshop proposal."""
+        prompt = f"""Create a structured, executive-ready Campus Workshop Proposal for:
+Institution: {clean_str(institution_name) or "Partner Institution"}
+Workshop Topic: {clean_str(topic)}
+Target Audience: {clean_str(target_audience)}
+Duration: {clean_str(duration)}
+Notes: {clean_str(extra_notes) or "Hands-on practical training with industry use cases and completion certificates."}
+
+Include clear sections:
+1. Executive Overview
+2. Learning Objectives
+3. Session-by-Session Agenda
+4. Student Outcomes & Institutional Benefits
+5. Logistics & Requirements
+
+Return ONLY a JSON object with keys "title" and "proposal_text"."""
+        data = self._generate_json_with_fallback(prompt, temperature=0.4)
+        return {
+            "title": clean_str(data.get("title")) or f"{topic} Workshop Proposal",
+            "proposal_text": clean_str(data.get("proposal_text")),
+        }
+
+    def generate_followup_suggestions(
+        self,
+        lead: dict[str, Any],
+        institution: dict[str, Any] | None = None,
+        contact: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Generate actionable follow-up suggestions tailored to a lead's stage and history."""
+        history_lines = [
+            f"- {h.get('timestamp', '')[:10]} ({h.get('event_type', '')}): {h.get('details', '')}"
+            for h in (lead.get("history") or [])[-6:]
+        ]
+        prompt = f"""As a senior B2B campus-partnerships strategist, recommend 3 specific follow-up actions for this lead:
+Lead Title: {lead.get("title", "")}
+Institution: {lead.get("institution_name", "")} ({(institution or {}).get("institution_type", "")}, {(institution or {}).get("city", "")})
+Contact: {lead.get("contact_name", "")} ({(contact or {}).get("designation", "")})
+Current Status: {lead.get("status", "New")}
+Next Follow-up Date: {lead.get("next_followup_date") or "Not set"}
+Lead Notes: {lead.get("notes") or "None"}
+Recent History:
+{chr(10).join(history_lines) or "- Newly created lead"}
+
+Return ONLY a JSON object:
+{{
+  "summary": "1-2 sentence assessment of current follow-up priority",
+  "recommended_next_days": 3,
+  "suggestions": [
+    {{
+      "action": "Specific follow-up step",
+      "channel": "WhatsApp | Email | Call | Meeting",
+      "talking_point": "Concrete value point to raise"
+    }}
+  ]
+}}"""
+        data = self._generate_json_with_fallback(prompt, temperature=0.3)
+        suggestions = data.get("suggestions") if isinstance(data.get("suggestions"), list) else []
+        return {
+            "summary": clean_str(data.get("summary")),
+            "recommended_next_days": int(data.get("recommended_next_days") or 3),
+            "suggestions": suggestions[:4],
+        }
+
+    def analyze_lead(
+        self,
+        lead: dict[str, Any],
+        institution: dict[str, Any] | None = None,
+        contact: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Analyze lead conversion likelihood, risks, strengths, and next best action."""
+        history_lines = [
+            f"- {h.get('timestamp', '')[:10]}: {h.get('details', '')}"
+            for h in (lead.get("history") or [])[-8:]
+        ]
+        prompt = f"""Analyze this institutional partnership lead and provide an honest CRM assessment:
+Lead: {lead.get("title", "")}
+Status: {lead.get("status", "New")}
+Institution: {lead.get("institution_name", "")} ({(institution or {}).get("institution_type", "")})
+Contact: {lead.get("contact_name", "")} ({(contact or {}).get("designation", "")})
+Assigned To: {lead.get("assigned_to_name", "")}
+Next Follow-up: {lead.get("next_followup_date") or "Unscheduled"}
+Notes: {lead.get("notes") or "None"}
+History:
+{chr(10).join(history_lines) or "- No history yet"}
+
+Return ONLY a JSON object:
+{{
+  "conversion_likelihood": "Low | Medium | High",
+  "score": 65,
+  "summary": "2-sentence executive analysis",
+  "strengths": ["Strength 1", "Strength 2"],
+  "risks": ["Risk or gap 1", "Risk or gap 2"],
+  "recommended_action": "Single highest-impact next action"
+}}"""
+        data = self._generate_json_with_fallback(prompt, temperature=0.2)
+        likelihood = _normalize_enum(
+            str(data.get("conversion_likelihood", "Medium")),
+            ("Low", "Medium", "High"),
+            "Medium",
+        )
+        try:
+            score = max(0, min(100, int(data.get("score") or 50)))
+        except (TypeError, ValueError):
+            score = 50
+        return {
+            "conversion_likelihood": likelihood,
+            "score": score,
+            "summary": clean_str(data.get("summary")),
+            "strengths": [clean_str(s) for s in (data.get("strengths") or []) if clean_str(s)][:4],
+            "risks": [clean_str(r) for r in (data.get("risks") or []) if clean_str(r)][:4],
+            "recommended_action": clean_str(data.get("recommended_action")),
+        }
+
+    def rewrite_message(
+        self,
+        original_text: str,
+        tone: str = "Formal Academic",
+        channel: str = "Email",
+    ) -> dict[str, str]:
+        """Rewrite a draft message professionally in the requested tone and channel style."""
+        prompt = f"""Rewrite the following institutional outreach message so it is clear, polite, persuasive, and error-free.
+Target Channel: {clean_str(channel)}
+Desired Tone: {clean_str(tone)}
+
+Original Message:
+\"\"\"{clean_str(original_text)}\"\"\"
+
+Return ONLY a JSON object: {{"rewritten_text": "..."}}."""
+        data = self._generate_json_with_fallback(prompt, temperature=0.3)
+        return {"rewritten_text": clean_str(data.get("rewritten_text"))}

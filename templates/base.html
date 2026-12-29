@@ -51,27 +51,44 @@
           <i class="bi bi-kanban"></i>
           <span>Leads</span>
         </a>
-
-        <div class="cb-nav-section">Upcoming Phases</div>
-        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 2">
+        <a href="{{ url_for('followups.list_followups') }}"
+           class="cb-nav-link {% if request.blueprint == 'followups' %}active{% endif %}">
           <i class="bi bi-calendar-check"></i>
           <span>Follow-ups</span>
-          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 2</span>
+        </a>
+
+        <div class="cb-nav-section">Outreach &amp; AI</div>
+        <a href="{{ url_for('communications.whatsapp_hub') }}"
+           class="cb-nav-link {% if request.endpoint and request.endpoint.startswith('communications.whatsapp') %}active{% endif %}">
+          <i class="bi bi-whatsapp"></i>
+          <span>WhatsApp Outreach</span>
+        </a>
+        <a href="{{ url_for('communications.ai_assistant') }}"
+           class="cb-nav-link {% if request.endpoint and request.endpoint.startswith('communications.ai') %}active{% endif %}">
+          <i class="bi bi-stars"></i>
+          <span>AI Assistant</span>
+        </a>
+
+        <div class="cb-nav-section">Upcoming Phase 3</div>
+        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 3">
+          <i class="bi bi-envelope"></i>
+          <span>Email (PHPMailer)</span>
+          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 3</span>
         </span>
-        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 2">
-          <i class="bi bi-chat-dots"></i>
-          <span>Outreach &amp; AI</span>
-          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 2</span>
+        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 3">
+          <i class="bi bi-journal-richtext"></i>
+          <span>RAG Knowledge</span>
+          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 3</span>
         </span>
-        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 2">
+        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 3">
           <i class="bi bi-easel"></i>
           <span>Workshops</span>
-          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 2</span>
+          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 3</span>
         </span>
-        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 2">
+        <span class="cb-nav-link disabled-phase" title="Scheduled for Phase 3">
           <i class="bi bi-bar-chart-line"></i>
           <span>Reports</span>
-          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 2</span>
+          <span class="badge bg-secondary bg-opacity-25 text-white-50 ms-auto" style="font-size: 0.65rem;">Phase 3</span>
         </span>
 
         {% if is_admin_user %}

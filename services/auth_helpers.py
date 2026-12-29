@@ -77,3 +77,8 @@ def can_access_lead(lead: dict[str, Any], user: dict[str, Any] | None = None) ->
         return True
     uid = target.get("uid")
     return uid in {lead.get("assigned_to"), lead.get("created_by")}
+
+
+def can_access_record(record: dict[str, Any], user: dict[str, Any] | None = None) -> bool:
+    """Shared RBAC check for follow-ups and communication logs."""
+    return can_access_lead(record, user)

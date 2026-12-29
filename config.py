@@ -101,6 +101,22 @@ class BaseConfig:
         "Converted": "success",
         "Not Interested": "danger",
     }
+    FOLLOWUP_PRIORITIES: tuple[str, ...] = ("Low", "Medium", "High", "Urgent")
+    FOLLOWUP_PRIORITY_COLORS: dict[str, str] = {
+        "Low": "secondary",
+        "Medium": "info",
+        "High": "warning",
+        "Urgent": "danger",
+    }
+    FOLLOWUP_STATUSES: tuple[str, ...] = ("Pending", "In Progress", "Completed")
+    WHATSAPP_STATUSES: tuple[str, ...] = (
+        "Drafted",
+        "Opened in WhatsApp",
+        "Sent",
+        "Replied",
+        "No Response",
+    )
+    DEFAULT_COUNTRY_CODE: str = os.getenv("DEFAULT_COUNTRY_CODE", "91").strip()
 
 
 class DevelopmentConfig(BaseConfig):

@@ -474,4 +474,340 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
   }
+
+  // --- Shared JSON POST & Copy Helpers ---
+  async function postJson(url, body) {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCsrfToken(),
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.error || "Request failed.");
+    }
+    return data;
+  }
+
+  document.querySelectorAll(".cb-copy-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const targetId = btn.getAttribute("data-copy-target");
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      if (!targetEl) return;
+      navigator.clipboard.writeText(targetEl.value || targetEl.textContent || "");
+      const oldText = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(function () {
+        btn.textContent = oldText;
+      }, 1400);
+    });
+  });
+
+  // --- Module 7: WhatsApp Composer & Preview ---
+  const waInst = document.getElementById("waInstitution");
+  const waContact = document.getElementById("waContact");
+  const waLead = document.getElementById("waLead");
+  const waPurpose = document.getElementById("waPurpose");
+  const waPhone = document.getElementById("waPhone");
+  const waMessage = document.getElementById("waMessage");
+  const waPreviewBtn = document.getElementById("waPreviewBtn");
+  const waAiBtn = document.getElementById("waAiGenerateBtn");
+  const waAiStatus = document.getElementById("waAiStatus");
+  const waOpenLink = document.getElementById("waOpenLink");
+  const waPreviewText = document.getElementById("waPreviewText");
+  const waPreviewUrl = document.getElementById("waPreviewUrl");
+
+  function setWaLinkPreview(waUrl, messageText) {
+    if (waPreviewText) {
+      waPreviewText.textContent = messageText || "Empty message.";
+    }
+    if (waPreviewUrl) {
+      waPreviewUrl.textContent = waUrl || "No valid link generated yet.";
+    }
+    if (waOpenLink) {
+      if (waUrl) {
+        waOpenLink.href = waUrl;
+        waOpenLink.classList.remove("disabled");
+        waOpenLink.setAttribute("aria-disabled", "false");
+      } else {
+        waOpenLink.href = "#";
+        waOpenLink.classList.add("disabled");
+        waOpenLink.setAttribute("aria-disabled", "true");
+      }
+    }
+  }
+
+  if (waContact && waPhone) {
+    waContact.addEventListener("change", function () {
+      const opt = waContact.options[waContact.selectedIndex];
+      const phoneVal = opt ? opt.getAttribute("data-phone") : "";
+      if (phoneVal) waPhone.value = phoneVal;
+    });
+  }
+
+  if (waInst && waPhone) {
+    waInst.addEventListener("change", function () {
+      const opt = waInst.options[waInst.selectedIndex];
+      const phoneVal = opt ? opt.getAttribute("data-phone") : "";
+      if (phoneVal && !waPhone.value.trim()) waPhone.value = phoneVal;
+    });
+  }
+
+  if (waPreviewBtn) {
+    waPreviewBtn.addEventListener("click", async function () {
+      const url = waPreviewBtn.getAttribute("data-url");
+      try {
+        const data = await postJson(url, {
+          phone: waPhone ? waPhone.value.trim() : "",
+          message: waMessage ? waMessage.value.trim() : "",
+        });
+        setWaLinkPreview(data.wa_me_url, waMessage.value.trim());
+        if (waAiStatus) waAiStatus.classList.add("d-none");
+      } catch (err) {
+        setWaLinkPreview("", waMessage ? waMessage.value.trim() : "");
+        showAiStatus(waAiStatus, err.message, "warning");
+      }
+    });
+  }
+
+  if (waAiBtn) {
+    waAiBtn.addEventListener("click", async function () {
+      const url = waAiBtn.getAttribute("data-url");
+      setButtonLoading(waAiBtn, true);
+      showAiStatus(waAiStatus, "Generating personalized WhatsApp message via Gemini...", "info");
+      try {
+        const data = await postJson(url, {
+          institution_id: waInst ? waInst.value : "",
+          contact_id: waContact ? waContact.value : "",
+          lead_id: waLead ? waLead.value : "",
+          purpose: waPurpose ? waPurpose.value : "Initial Outreach",
+          phone: waPhone ? waPhone.value.trim() : "",
+        });
+        if (waMessage) waMessage.value = data.message || "";
+        setWaLinkPreview(data.wa_me_url || "", data.message || "");
+        showAiStatus(
+          waAiStatus,
+          "Draft generated. Review the message, click Open WhatsApp to send manually, and click Save Record.",
+          "success"
+        );
+      } catch (err) {
+        showAiStatus(waAiStatus, err.message, "danger");
+      } finally {
+        setButtonLoading(waAiBtn, false);
+      }
+    });
+  }
+
+  // --- Module 9: Gemini AI Assistant Tabs ---
+  function setErr(el, msg) {
+    if (!el) return;
+    if (!msg) {
+      el.classList.add("d-none");
+      el.textContent = "";
+    } else {
+      el.classList.remove("d-none");
+      el.textContent = msg;
+    }
+  }
+
+  const aiGenEmailBtn = document.getElementById("aiGenEmailBtn");
+  if (aiGenEmailBtn) {
+    aiGenEmailBtn.addEventListener("click", async function () {
+      const errEl = document.getElementById("aiEmailError");
+      setErr(errEl, "");
+      setButtonLoading(aiGenEmailBtn, true);
+      try {
+        const data = await postJson(aiGenEmailBtn.getAttribute("data-url"), {
+          institution_id: document.getElementById("aiEmailInst").value,
+          contact_id: document.getElementById("aiEmailContact").value,
+          purpose: document.getElementById("aiEmailPurpose").value,
+          key_points: document.getElementById("aiEmailPoints").value,
+        });
+        document.getElementById("aiEmailSubjectOut").value = data.subject || "";
+        document.getElementById("aiEmailBodyOut").value = data.body || "";
+      } catch (err) {
+        setErr(errEl, err.message);
+      } finally {
+        setButtonLoading(aiGenEmailBtn, false);
+      }
+    });
+  }
+
+  const aiGenWaBtn = document.getElementById("aiGenWaBtn");
+  if (aiGenWaBtn) {
+    aiGenWaBtn.addEventListener("click", async function () {
+      const errEl = document.getElementById("aiWaError");
+      setErr(errEl, "");
+      setButtonLoading(aiGenWaBtn, true);
+      try {
+        const instId = document.getElementById("aiWaInst").value;
+        const contactId = document.getElementById("aiWaContact").value;
+        const data = await postJson(aiGenWaBtn.getAttribute("data-url"), {
+          institution_id: instId,
+          contact_id: contactId,
+          purpose: document.getElementById("aiWaPurpose").value,
+          custom_context: document.getElementById("aiWaContext").value,
+        });
+        document.getElementById("aiWaOut").value = data.message || "";
+        const sendLink = document.getElementById("aiSendToWaBtn");
+        if (sendLink) {
+          const baseHref = sendLink.getAttribute("href").split("?")[0];
+          const params = new URLSearchParams();
+          if (instId) params.set("institution_id", instId);
+          if (contactId) params.set("contact_id", contactId);
+          if (data.message) params.set("message", data.message);
+          sendLink.href = baseHref + "?" + params.toString();
+        }
+      } catch (err) {
+        setErr(errEl, err.message);
+      } finally {
+        setButtonLoading(aiGenWaBtn, false);
+      }
+    });
+  }
+
+  const aiGenPropBtn = document.getElementById("aiGenPropBtn");
+  if (aiGenPropBtn) {
+    aiGenPropBtn.addEventListener("click", async function () {
+      const errEl = document.getElementById("aiPropError");
+      setErr(errEl, "");
+      setButtonLoading(aiGenPropBtn, true);
+      try {
+        const data = await postJson(aiGenPropBtn.getAttribute("data-url"), {
+          institution_id: document.getElementById("aiPropInst").value,
+          topic: document.getElementById("aiPropTopic").value,
+          target_audience: document.getElementById("aiPropAudience").value,
+          duration: document.getElementById("aiPropDuration").value,
+          extra_notes: document.getElementById("aiPropNotes").value,
+        });
+        document.getElementById("aiPropTitleOut").value = data.title || "";
+        document.getElementById("aiPropOut").value = data.proposal_text || "";
+      } catch (err) {
+        setErr(errEl, err.message);
+      } finally {
+        setButtonLoading(aiGenPropBtn, false);
+      }
+    });
+  }
+
+  const aiGenFollowupBtn = document.getElementById("aiGenFollowupBtn");
+  if (aiGenFollowupBtn) {
+    aiGenFollowupBtn.addEventListener("click", async function () {
+      const errEl = document.getElementById("aiFollowupError");
+      const outEl = document.getElementById("aiFollowupOut");
+      setErr(errEl, "");
+      setButtonLoading(aiGenFollowupBtn, true);
+      try {
+        const data = await postJson(aiGenFollowupBtn.getAttribute("data-url"), {
+          lead_id: document.getElementById("aiFollowupLead").value,
+        });
+        outEl.textContent = "";
+        const sumP = document.createElement("p");
+        sumP.className = "text-dark fw-semibold mb-2";
+        sumP.textContent = (data.summary || "") + " (Recommended follow-up in ~" + (data.recommended_next_days || 3) + " days)";
+        outEl.appendChild(sumP);
+
+        const list = document.createElement("div");
+        list.className = "vstack gap-2";
+        (data.suggestions || []).forEach(function (s) {
+          const box = document.createElement("div");
+          box.className = "border rounded p-3 bg-light-subtle";
+          const title = document.createElement("div");
+          title.className = "fw-semibold text-dark";
+          title.textContent = "[" + (s.channel || "Outreach") + "] " + (s.action || "");
+          const talk = document.createElement("div");
+          talk.className = "text-muted mt-1";
+          talk.textContent = s.talking_point || "";
+          box.appendChild(title);
+          box.appendChild(talk);
+          list.appendChild(box);
+        });
+        outEl.appendChild(list);
+      } catch (err) {
+        setErr(errEl, err.message);
+      } finally {
+        setButtonLoading(aiGenFollowupBtn, false);
+      }
+    });
+  }
+
+  const aiAnalyzeLeadBtn = document.getElementById("aiAnalyzeLeadBtn");
+  if (aiAnalyzeLeadBtn) {
+    aiAnalyzeLeadBtn.addEventListener("click", async function () {
+      const errEl = document.getElementById("aiAnalyzeError");
+      const outEl = document.getElementById("aiAnalyzeOut");
+      setErr(errEl, "");
+      setButtonLoading(aiAnalyzeLeadBtn, true);
+      try {
+        const data = await postJson(aiAnalyzeLeadBtn.getAttribute("data-url"), {
+          lead_id: document.getElementById("aiAnalyzeLead").value,
+        });
+        outEl.textContent = "";
+
+        const top = document.createElement("div");
+        top.className = "d-flex align-items-center gap-2 mb-2";
+        const badge = document.createElement("span");
+        badge.className = "badge bg-primary";
+        badge.textContent = "Likelihood: " + data.conversion_likelihood + " (" + data.score + "/100)";
+        top.appendChild(badge);
+        outEl.appendChild(top);
+
+        const summary = document.createElement("p");
+        summary.className = "text-dark mb-3";
+        summary.textContent = data.summary || "";
+        outEl.appendChild(summary);
+
+        function renderBullets(headingText, items) {
+          const h = document.createElement("div");
+          h.className = "fw-semibold text-dark mb-1";
+          h.textContent = headingText;
+          outEl.appendChild(h);
+          const ul = document.createElement("ul");
+          ul.className = "mb-2";
+          (items || []).forEach(function (txt) {
+            const li = document.createElement("li");
+            li.textContent = txt;
+            ul.appendChild(li);
+          });
+          outEl.appendChild(ul);
+        }
+
+        renderBullets("Strengths", data.strengths);
+        renderBullets("Risks / Gaps", data.risks);
+
+        const nextBox = document.createElement("div");
+        nextBox.className = "alert alert-primary py-2 px-3 mb-0 mt-2";
+        nextBox.textContent = "Recommended Next Action: " + (data.recommended_action || "");
+        outEl.appendChild(nextBox);
+      } catch (err) {
+        setErr(errEl, err.message);
+      } finally {
+        setButtonLoading(aiAnalyzeLeadBtn, false);
+      }
+    });
+  }
+
+  const aiRewriteBtn = document.getElementById("aiRewriteBtn");
+  if (aiRewriteBtn) {
+    aiRewriteBtn.addEventListener("click", async function () {
+      const errEl = document.getElementById("aiRewriteError");
+      setErr(errEl, "");
+      setButtonLoading(aiRewriteBtn, true);
+      try {
+        const data = await postJson(aiRewriteBtn.getAttribute("data-url"), {
+          channel: document.getElementById("aiRewriteChannel").value,
+          tone: document.getElementById("aiRewriteTone").value,
+          original_text: document.getElementById("aiRewriteIn").value,
+        });
+        document.getElementById("aiRewriteOut").value = data.rewritten_text || "";
+      } catch (err) {
+        setErr(errEl, err.message);
+      } finally {
+        setButtonLoading(aiRewriteBtn, false);
+      }
+    });
+  }
 });

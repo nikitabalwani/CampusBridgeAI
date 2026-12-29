@@ -145,26 +145,33 @@
     <div class="cb-card h-100">
       <div class="cb-card-header">
         <h2 class="h6 fw-bold mb-0">Upcoming Follow-ups</h2>
-        <a href="{{ url_for('leads.list_leads') }}" class="small text-decoration-none">Leads</a>
+        <a href="{{ url_for('followups.list_followups') }}" class="small text-decoration-none">View All</a>
       </div>
       <div class="p-3">
         {% if upcoming_followups %}
           <div class="list-group list-group-flush">
             {% for item in upcoming_followups %}
-              <a href="{{ url_for('leads.detail_lead', lead_id=item.lead_id or item.id) }}" class="list-group-item list-group-item-action px-0">
+              <a href="{{ url_for('leads.detail_lead', lead_id=item.lead_id) if item.lead_id else url_for('followups.list_followups') }}" class="list-group-item list-group-item-action px-0">
                 <div class="d-flex justify-content-between align-items-start">
                   <div>
                     <div class="fw-semibold small text-dark">{{ item.title }}</div>
                     <div class="text-muted" style="font-size: 0.78rem;">{{ item.institution_name or 'Institution' }}</div>
                   </div>
-                  <span class="badge bg-primary-subtle text-primary">{{ item.due_date or 'TBD' }}</span>
+                  <div class="text-end">
+                    <span class="badge {% if item.is_overdue %}bg-danger-subtle text-danger{% else %}bg-primary-subtle text-primary{% endif %}">
+                      {{ item.due_date or 'TBD' }}
+                    </span>
+                    {% if item.is_overdue %}
+                      <div class="text-danger fw-semibold" style="font-size: 0.7rem;">Overdue</div>
+                    {% endif %}
+                  </div>
                 </div>
               </a>
             {% endfor %}
           </div>
         {% else %}
           <div class="text-center text-muted py-4 small">
-            No upcoming follow-ups scheduled. Set a follow-up date on any lead.
+            No upcoming follow-ups scheduled. <a href="{{ url_for('followups.create_followup') }}" class="text-decoration-none">Schedule one</a>.
           </div>
         {% endif %}
       </div>

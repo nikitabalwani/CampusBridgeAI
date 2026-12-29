@@ -6,21 +6,23 @@ CampusBridge AI is an enterprise Institutional Outreach & Partnership Management
 
 ---
 
-## Current Status: Phase 1 Complete
+## Current Status: Phase 2 Complete
 
 ### Implemented in Phase 1
 - **Modular Flask Architecture**: Application factory (`app.py`), environment-based config (`config.py`), Firebase initializer (`firebase_config.py`), Blueprints (`routes/`), repository layer (`services/firebase_service.py`), validation helpers (`services/validators.py`).
 - **Module 1 — Authentication & RBAC**: Login, Registration, Forgot Password, Logout, Protected Routes, Admin and Employee roles, and an Admin Team & Role Management console (`/auth/users`).
 - **Module 2 — Executive Dashboard**: Dynamic KPI cards (Total Institutions, Total Contacts, Total Leads, Interested Institutions, Meetings Scheduled, Workshops Conducted, Pending Follow-ups, Conversion Rate), Chart.js Lead Status & Monthly Outreach charts, Upcoming Follow-ups, Recent Institutions, and Recent Activities.
-- **Module 3 — Institution Management**: Create, view, edit, delete (with confirmation), search, and filter by city and state.
-- **Module 4 — Contact Management**: Create, view, edit, delete (with confirmation), search, and filter by institution and designation (HOD, Professor, Placement Coordinator, TPO, College Director, etc.).
+- **Module 3 — Institution Management**: Create, view, edit, delete (with confirmation), search, filter by city and state, plus Gemini AI Institution & Contact Auto-Fill.
+- **Module 4 — Contact Management**: Create, view, edit, delete (with confirmation), search, filter by institution and designation, plus AI Faculty/TPO Contact Lookup.
 - **Module 5 — Lead Management**: Full pipeline across all 8 statuses (`New`, `Contacted`, `Interested`, `Meeting Scheduled`, `Proposal Sent`, `Negotiation`, `Converted`, `Not Interested`), employee assignment, quick status updates, notes, chronological lead history, search, and filters.
 
-### Upcoming in Phase 2+
-- Module 6: Follow-up Management
-- Module 7: WhatsApp `wa.me` Integration
+### Implemented in Phase 2
+- **Module 6 — Follow-up Management**: Schedule follow-ups with due dates, reminder times, priorities (`Low`, `Medium`, `High`, `Urgent`), employee assignment, overdue detection & filtering, and one-click completion/reopen.
+- **Module 7 — WhatsApp `wa.me` Integration**: Phone normalization, `https://wa.me/PHONE_NUMBER?text=ENCODED_MESSAGE` builder, Gemini message drafting, live message & link preview, click-to-chat opening, communication logging, and manual status updates (`Drafted`, `Opened in WhatsApp`, `Sent`, `Replied`, `No Response`).
+- **Module 9 — Gemini AI Assistant**: Dedicated AI Outreach Studio (`/outreach/ai`) featuring AI Email Generator, AI WhatsApp Message Generator, Workshop Proposal Generator, Follow-up Suggestions, Lead Analysis, and Professional Message Rewriter.
+
+### Upcoming in Phase 3
 - Module 8: PHP & PHPMailer Email Management
-- Module 9: Gemini AI Assistant
 - Module 10: RAG Knowledge Assistant (PyMuPDF, python-docx, ChromaDB, Gemini Embeddings)
 - Module 11: Workshop Management
 - Module 12: Analytics & Excel/PDF Reports

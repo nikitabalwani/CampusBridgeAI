@@ -8,7 +8,13 @@
   <a href="{{ url_for('contacts.list_contacts') }}" class="btn btn-sm btn-outline-secondary">
     <i class="bi bi-arrow-left me-1"></i> Back to Contacts
   </a>
-  <div class="d-flex gap-2">
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('followups.create_followup', institution_id=contact.institution_id, contact_id=contact.id) }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-calendar-plus me-1"></i> Follow-up
+    </a>
+    <a href="{{ url_for('communications.whatsapp_hub', institution_id=contact.institution_id, contact_id=contact.id) }}" class="btn btn-sm btn-outline-success">
+      <i class="bi bi-whatsapp me-1"></i> WhatsApp
+    </a>
     <a href="{{ url_for('leads.create_lead', institution_id=contact.institution_id, contact_id=contact.id) }}" class="btn btn-sm btn-outline-primary">
       <i class="bi bi-plus-lg me-1"></i> Create Lead
     </a>

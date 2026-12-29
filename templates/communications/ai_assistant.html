@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Gemini AI Assistant | {{ app_name }}{% endblock %}
+{% block page_title %}Gemini AI Outreach Assistant{% endblock %}
+{% block page_subtitle %}<div class="text-muted small">Generate institutional emails, WhatsApp drafts, workshop proposals, follow-up plans, lead analysis, and polished rewrites</div>{% endblock %}
+
+{% block content %}
+<ul class="nav nav-pills mb-3 gap-1" id="aiStudioTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if pre_tab == 'email' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-email" type="button">Email Generator</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if pre_tab == 'whatsapp' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-whatsapp" type="button">WhatsApp Generator</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if pre_tab == 'proposal' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-proposal" type="button">Workshop Proposal</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if pre_tab == 'followup' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-followup" type="button">Follow-up Suggestions</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if pre_tab == 'analysis' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-analysis" type="button">Lead Analysis</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link {% if pre_tab == 'rewrite' %}active{% endif %}" data-bs-toggle="pill" data-bs-target="#tab-rewrite" type="button">Message Rewriter</button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <!-- 1. AI Email Generator -->
+  <div class="tab-pane fade {% if pre_tab == 'email' %}show active{% endif %}" id="tab-email">
+    <div class="row g-3">
+      <div class="col-lg-5">
+        <div class="cb-card p-4">
+          <h2 class="h6 fw-bold mb-3">Email Parameters</h2>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Institution</label>
+            <select id="aiEmailInst" class="form-select form-select-sm">
+              <option value="">Select institution...</option>
+              {% for inst in institutions %}
+                <option value="{{ inst.id }}">{{ inst.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Contact</label>
+            <select id="aiEmailContact" class="form-select form-select-sm">
+              <option value="">Optional</option>
+              {% for c in contacts %}
+                <option value="{{ c.id }}">{{ c.full_name }} ({{ c.designation }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Email Type / Purpose</label>
+            <select id="aiEmailPurpose" class="form-select form-select-sm">
+              <option value="Workshop Invitation">Workshop Invitation</option>
+              <option value="Follow-up Email">Follow-up Email</option>
+              <option value="Meeting Confirmation">Meeting Confirmation</option>
+              <option value="Partnership Proposal Email">Partnership Proposal Email</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Key Points / Details</label>
+            <textarea id="aiEmailPoints" rows="3" class="form-control form-control-sm" placeholder="Topic, proposed dates, student benefit..."></textarea>
+          </div>
+          <button type="button" id="aiGenEmailBtn" class="btn btn-primary btn-sm w-100" data-url="{{ url_for('communications.ai_generate_email') }}">
+            <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Generate Email</span>
+            <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Generating...</span>
+          </button>
+          <div id="aiEmailError" class="small text-danger mt-2 d-none"></div>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="cb-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 fw-bold mb-0">Generated Email</h2>
+            <button type="button" class="btn btn-sm btn-outline-secondary cb-copy-btn" data-copy-target="aiEmailBodyOut">Copy Body</button>
+          </div>
+          <input type="text" id="aiEmailSubjectOut" class="form-control form-control-sm mb-2 fw-semibold" placeholder="Subject will appear here..." readonly>
+          <textarea id="aiEmailBodyOut" rows="10" class="form-control form-control-sm" placeholder="Email body will appear here..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. AI WhatsApp Generator -->
+  <div class="tab-pane fade {% if pre_tab == 'whatsapp' %}show active{% endif %}" id="tab-whatsapp">
+    <div class="row g-3">
+      <div class="col-lg-5">
+        <div class="cb-card p-4">
+          <h2 class="h6 fw-bold mb-3">WhatsApp Draft Parameters</h2>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Institution</label>
+            <select id="aiWaInst" class="form-select form-select-sm">
+              <option value="">Select institution...</option>
+              {% for inst in institutions %}
+                <option value="{{ inst.id }}">{{ inst.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Contact</label>
+            <select id="aiWaContact" class="form-select form-select-sm">
+              <option value="">Optional</option>
+              {% for c in contacts %}
+                <option value="{{ c.id }}">{{ c.full_name }} ({{ c.designation }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Purpose</label>
+            <select id="aiWaPurpose" class="form-select form-select-sm">
+              <option value="Initial Outreach">Initial Outreach</option>
+              <option value="Follow-up Reminder">Follow-up Reminder</option>
+              <option value="Workshop Invitation">Workshop Invitation</option>
+              <option value="Meeting Confirmation">Meeting Confirmation</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Custom Context</label>
+            <textarea id="aiWaContext" rows="3" class="form-control form-control-sm" placeholder="e.g. Follow up on last Tuesday's call regarding GenAI seminar..."></textarea>
+          </div>
+          <button type="button" id="aiGenWaBtn" class="btn btn-primary btn-sm w-100" data-url="{{ url_for('communications.ai_generate_whatsapp') }}">
+            <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Generate WhatsApp Message</span>
+            <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Generating...</span>
+          </button>
+          <div id="aiWaError" class="small text-danger mt-2 d-none"></div>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="cb-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 fw-bold mb-0">Generated WhatsApp Message</h2>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary cb-copy-btn" data-copy-target="aiWaOut">Copy</button>
+              <a id="aiSendToWaBtn" href="{{ url_for('communications.whatsapp_hub') }}" class="btn btn-sm btn-success">
+                <i class="bi bi-whatsapp me-1"></i> Open in WhatsApp Composer
+              </a>
+            </div>
+          </div>
+          <textarea id="aiWaOut" rows="9" class="form-control form-control-sm" placeholder="Generated WhatsApp message will appear here..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Workshop Proposal Generator -->
+  <div class="tab-pane fade {% if pre_tab == 'proposal' %}show active{% endif %}" id="tab-proposal">
+    <div class="row g-3">
+      <div class="col-lg-5">
+        <div class="cb-card p-4">
+          <h2 class="h6 fw-bold mb-3">Workshop Proposal Inputs</h2>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Institution</label>
+            <select id="aiPropInst" class="form-select form-select-sm">
+              <option value="">General / Optional</option>
+              {% for inst in institutions %}
+                <option value="{{ inst.id }}">{{ inst.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Workshop Topic <span class="text-danger">*</span></label>
+            <input type="text" id="aiPropTopic" class="form-control form-control-sm" placeholder="e.g. Applied Generative AI & Full-Stack Deployment">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Target Audience</label>
+            <input type="text" id="aiPropAudience" class="form-control form-control-sm" value="Final & Pre-Final Year Engineering Students">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Duration</label>
+            <input type="text" id="aiPropDuration" class="form-control form-control-sm" value="1 Day (6 Hours)">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Additional Notes</label>
+            <textarea id="aiPropNotes" rows="2" class="form-control form-control-sm" placeholder="Hands-on labs, certificates, placement readiness..."></textarea>
+          </div>
+          <button type="button" id="aiGenPropBtn" class="btn btn-primary btn-sm w-100" data-url="{{ url_for('communications.ai_generate_proposal') }}">
+            <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Generate Proposal</span>
+            <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Generating...</span>
+          </button>
+          <div id="aiPropError" class="small text-danger mt-2 d-none"></div>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="cb-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 fw-bold mb-0">Workshop Proposal Draft</h2>
+            <button type="button" class="btn btn-sm btn-outline-secondary cb-copy-btn" data-copy-target="aiPropOut">Copy Proposal</button>
+          </div>
+          <input type="text" id="aiPropTitleOut" class="form-control form-control-sm mb-2 fw-semibold" placeholder="Proposal title..." readonly>
+          <textarea id="aiPropOut" rows="12" class="form-control form-control-sm" placeholder="Proposal content will appear here..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Follow-up Suggestions -->
+  <div class="tab-pane fade {% if pre_tab == 'followup' %}show active{% endif %}" id="tab-followup">
+    <div class="cb-card p-4">
+      <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Select Lead for Follow-up Strategy</label>
+          <select id="aiFollowupLead" class="form-select form-select-sm">
+            <option value="">Choose a lead...</option>
+            {% for l in leads %}
+              <option value="{{ l.id }}" {% if pre_lead_id == l.id %}selected{% endif %}>{{ l.title }} — {{ l.institution_name }} ({{ l.status }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <button type="button" id="aiGenFollowupBtn" class="btn btn-primary btn-sm w-100" data-url="{{ url_for('communications.ai_followup_suggestions') }}">
+            <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Get Follow-up Suggestions</span>
+            <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Thinking...</span>
+          </button>
+        </div>
+      </div>
+      <div id="aiFollowupError" class="small text-danger mb-2 d-none"></div>
+      <div id="aiFollowupOut" class="small text-muted">Select a lead and click "Get Follow-up Suggestions".</div>
+    </div>
+  </div>
+
+  <!-- 5. Lead Analysis -->
+  <div class="tab-pane fade {% if pre_tab == 'analysis' %}show active{% endif %}" id="tab-analysis">
+    <div class="cb-card p-4">
+      <div class="row g-2 align-items-end mb-3">
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Select Lead to Analyze</label>
+          <select id="aiAnalyzeLead" class="form-select form-select-sm">
+            <option value="">Choose a lead...</option>
+            {% for l in leads %}
+              <option value="{{ l.id }}" {% if pre_lead_id == l.id %}selected{% endif %}>{{ l.title }} — {{ l.institution_name }} ({{ l.status }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <button type="button" id="aiAnalyzeLeadBtn" class="btn btn-primary btn-sm w-100" data-url="{{ url_for('communications.ai_lead_analysis') }}">
+            <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Analyze Lead</span>
+            <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Analyzing...</span>
+          </button>
+        </div>
+      </div>
+      <div id="aiAnalyzeError" class="small text-danger mb-2 d-none"></div>
+      <div id="aiAnalyzeOut" class="small text-muted">Select a lead and click "Analyze Lead" for conversion scoring, risks, and recommended action.</div>
+    </div>
+  </div>
+
+  <!-- 6. Message Rewriter -->
+  <div class="tab-pane fade {% if pre_tab == 'rewrite' %}show active{% endif %}" id="tab-rewrite">
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="cb-card p-4">
+          <h2 class="h6 fw-bold mb-3">Draft to Rewrite</h2>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Channel</label>
+              <select id="aiRewriteChannel" class="form-select form-select-sm">
+                <option value="Email">Email</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Proposal">Proposal</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Tone</label>
+              <select id="aiRewriteTone" class="form-select form-select-sm">
+                <option value="Formal Academic">Formal Academic</option>
+                <option value="Concise Executive">Concise Executive</option>
+                <option value="Warm Follow-up">Warm Follow-up</option>
+                <option value="Persuasive Proposal">Persuasive Proposal</option>
+              </select>
+            </div>
+          </div>
+          <div class="mb-3">
+            <textarea id="aiRewriteIn" rows="8" class="form-control form-control-sm" placeholder="Paste your rough draft message here..."></textarea>
+          </div>
+          <button type="button" id="aiRewriteBtn" class="btn btn-primary btn-sm w-100" data-url="{{ url_for('communications.ai_rewrite_message') }}">
+            <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Rewrite Professionally</span>
+            <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Rewriting...</span>
+          </button>
+          <div id="aiRewriteError" class="small text-danger mt-2 d-none"></div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="cb-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 fw-bold mb-0">Polished Result</h2>
+            <button type="button" class="btn btn-sm btn-outline-secondary cb-copy-btn" data-copy-target="aiRewriteOut">Copy</button>
+          </div>
+          <textarea id="aiRewriteOut" rows="11" class="form-control form-control-sm" placeholder="Rewritten message will appear here..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

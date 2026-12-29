@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from flask import Blueprint, current_app, g, redirect, render_template, url_for
 
-from services.auth_helpers import can_access_lead, is_admin, login_required
+from services.auth_helpers import (
+    can_access_lead,
+    can_access_record,
+    is_admin,
+    login_required,
+)
 from services.firebase_service import get_data_store
 
 dashboard_bp = Blueprint("dashboard", __name__)
@@ -111,12 +116,16 @@ def index():
         1 for w in workshops_col if w.get("status", "").lower() == "completed"
     )
 
+    today_str = date.today().isoformat()
     if followups_col:
         pending_followups_list = [
-            f
+            {
+                **f,
+                "is_overdue": bool(f.get("due_date") and f["due_date"] < today_str),
+            }
             for f in followups_col
             if f.get("status", "").lower() != "completed"
-            and (admin_view or f.get("assigned_to") == user.get("uid"))
+            and can_access_record(f, user)
         ]
         pending_followups = len(pending_followups_list)
     else:
@@ -128,6 +137,10 @@ def index():
                 "due_date": l.get("next_followup_date", ""),
                 "status": l.get("status", "New"),
                 "lead_id": l["id"],
+                "is_overdue": bool(
+                    l.get("next_followup_date")
+                    and l["next_followup_date"] < today_str
+                ),
             }
             for l in scoped_leads
             if l.get("next_followup_date")

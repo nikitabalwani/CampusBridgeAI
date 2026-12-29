@@ -14,8 +14,10 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from config import BASE_DIR, get_config
 from firebase_config import get_firebase_status, init_firebase
 from routes.auth import auth_bp
+from routes.communications import communications_bp
 from routes.contacts import contacts_bp
 from routes.dashboard import dashboard_bp
+from routes.followups import followups_bp
 from routes.institutions import institutions_bp
 from routes.leads import leads_bp
 from services.auth_helpers import is_admin, load_logged_in_user
@@ -95,15 +97,21 @@ def create_app(
             "contact_designations": app.config["CONTACT_DESIGNATIONS"],
             "lead_statuses": app.config["LEAD_STATUSES"],
             "lead_status_colors": app.config["LEAD_STATUS_COLORS"],
+            "followup_priorities": app.config["FOLLOWUP_PRIORITIES"],
+            "followup_priority_colors": app.config["FOLLOWUP_PRIORITY_COLORS"],
+            "followup_statuses": app.config["FOLLOWUP_STATUSES"],
+            "whatsapp_statuses": app.config["WHATSAPP_STATUSES"],
             "roles_list": app.config["ROLES"],
         }
 
-    # Register Phase 1 Blueprints
+    # Register Phase 1 & Phase 2 Blueprints
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(institutions_bp)
     app.register_blueprint(contacts_bp)
     app.register_blueprint(leads_bp)
+    app.register_blueprint(followups_bp)
+    app.register_blueprint(communications_bp)
 
     # Health endpoint
     @app.route("/health")

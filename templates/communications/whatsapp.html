@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp Outreach | {{ app_name }}{% endblock %}
+{% block page_title %}WhatsApp Outreach (wa.me){% endblock %}
+{% block page_subtitle %}<div class="text-muted small">Generate personalized messages with Gemini AI, preview wa.me links, open WhatsApp, and log outreach status</div>{% endblock %}
+
+{% block content %}
+<div class="alert alert-info border-0 shadow-sm py-2 px-3 small mb-4">
+  <i class="bi bi-whatsapp me-1"></i>
+  <strong>Click-to-Chat Workflow:</strong> Clicking <strong>Open in WhatsApp</strong> launches WhatsApp with your pre-filled message (`https://wa.me/...`). WhatsApp requires you to send the message manually inside the app, after which you can save and update the outreach status here.
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Left: Composer & AI Generator -->
+  <div class="col-lg-6">
+    <div class="cb-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Compose WhatsApp Message</h2>
+
+      <form id="whatsappSaveForm" method="POST" action="{{ url_for('communications.whatsapp_save') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label for="waInstitution" class="form-label small fw-semibold">Institution</label>
+            <select id="waInstitution" name="institution_id" class="form-select form-select-sm">
+              <option value="">Optional</option>
+              {% for inst in institutions %}
+                <option value="{{ inst.id }}" data-phone="{{ inst.phone or '' }}" {% if pre_institution_id == inst.id %}selected{% endif %}>
+                  {{ inst.name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="waContact" class="form-label small fw-semibold">Contact</label>
+            <select id="waContact" name="contact_id" class="form-select form-select-sm">
+              <option value="">Optional</option>
+              {% for c in contacts %}
+                <option value="{{ c.id }}" data-institution-id="{{ c.institution_id }}" data-phone="{{ c.phone or '' }}" {% if pre_contact_id == c.id %}selected{% endif %}>
+                  {{ c.full_name }} ({{ c.designation }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label for="waLead" class="form-label small fw-semibold">Linked Lead</label>
+            <select id="waLead" name="lead_id" class="form-select form-select-sm">
+              <option value="">None</option>
+              {% for l in leads %}
+                <option value="{{ l.id }}" {% if pre_lead_id == l.id %}selected{% endif %}>{{ l.title }} ({{ l.status }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="waPurpose" class="form-label small fw-semibold">Outreach Purpose</label>
+            <select id="waPurpose" name="purpose" class="form-select form-select-sm">
+              <option value="Initial Outreach">Initial Outreach</option>
+              <option value="Follow-up Reminder">Follow-up Reminder</option>
+              <option value="Workshop Invitation">Workshop Invitation</option>
+              <option value="Meeting Confirmation">Meeting Confirmation</option>
+              <option value="Proposal Follow-up">Proposal Follow-up</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-7">
+            <label for="waPhone" class="form-label small fw-semibold">Recipient WhatsApp Number <span class="text-danger">*</span></label>
+            <input type="text" id="waPhone" name="recipient_phone" class="form-control form-control-sm" value="{{ pre_phone }}" placeholder="+91 9876543210" required>
+          </div>
+          <div class="col-md-5">
+            <label for="waStatus" class="form-label small fw-semibold">Save Status As</label>
+            <select id="waStatus" name="status" class="form-select form-select-sm">
+              {% for st in whatsapp_statuses %}
+                <option value="{{ st }}" {% if st == 'Opened in WhatsApp' %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="mb-2">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label for="waMessage" class="form-label small fw-semibold mb-0">Message <span class="text-danger">*</span></label>
+            <button type="button" id="waAiGenerateBtn" class="btn btn-sm btn-outline-primary py-0 px-2" data-url="{{ url_for('communications.whatsapp_generate') }}">
+              <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Generate with AI</span>
+              <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Generating...</span>
+            </button>
+          </div>
+          <textarea id="waMessage" name="message" rows="5" class="form-control form-control-sm" placeholder="Write or generate a personalized institutional WhatsApp message..." required>{{ pre_message }}</textarea>
+        </div>
+
+        <div id="waAiStatus" class="small d-none mb-2"></div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" id="waPreviewBtn" class="btn btn-sm btn-outline-secondary" data-url="{{ url_for('communications.whatsapp_preview') }}">
+            <i class="bi bi-eye me-1"></i> Preview Link
+          </button>
+          <a id="waOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success disabled" aria-disabled="true">
+            <i class="bi bi-whatsapp me-1"></i> Open WhatsApp
+          </a>
+          <button type="submit" class="btn btn-sm btn-primary ms-auto">
+            <i class="bi bi-bookmark-check me-1"></i> Save Record
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Right: Live Preview -->
+  <div class="col-lg-6">
+    <div class="cb-card p-4 h-100 d-flex flex-column">
+      <h2 class="h6 fw-bold mb-3">Message &amp; Link Preview</h2>
+      <div class="border rounded-3 p-3 mb-3 flex-grow-1" style="background-color: #f0fdf4; border-color: #bbf7d0 !important;">
+        <div class="small text-muted mb-1">Preview Bubble</div>
+        <div id="waPreviewText" class="small text-dark" style="white-space: pre-wrap;">Type or generate a message and click "Preview Link" to inspect the formatted message.</div>
+      </div>
+
+      <div>
+        <div class="small fw-semibold text-muted mb-1">Generated wa.me Click-to-Chat URL</div>
+        <div id="waPreviewUrl" class="p-2 bg-light border rounded small text-break text-muted">
+          No link generated yet.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Communication History -->
+<div class="cb-card">
+  <div class="cb-card-header flex-wrap">
+    <h2 class="h6 fw-bold mb-0">WhatsApp Communication History ({{ total_count }})</h2>
+    <form method="GET" action="{{ url_for('communications.whatsapp_hub') }}" class="d-flex gap-2">
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search contact, phone, message...">
+      <select name="status" class="form-select form-select-sm" style="width: 175px;">
+        <option value="">All Statuses</option>
+        {% for st in whatsapp_statuses %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th>Recipient</th>
+          <th>Message</th>
+          <th>Manual Status</th>
+          <th>Logged</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in records %}
+        <tr>
+          <td class="small">
+            <div class="fw-semibold">{{ rec.contact_name or 'Direct Contact' }}</div>
+            <div class="text-muted">{{ rec.institution_name or '—' }}</div>
+            <div class="text-muted">+{{ rec.normalized_phone }}</div>
+          </td>
+          <td class="small" style="max-width: 340px;">
+            <div class="text-dark">{{ rec.message[:140] }}{% if rec.message|length > 140 %}...{% endif %}</div>
+            <span class="badge bg-light text-secondary border mt-1">{{ rec.purpose }}</span>
+          </td>
+          <td>
+            <form method="POST" action="{{ url_for('communications.whatsapp_update_status', comm_id=rec.id) }}" class="d-inline-flex gap-1 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="status" class="form-select form-select-sm" style="width: 160px;">
+                {% for st in whatsapp_statuses %}
+                  <option value="{{ st }}" {% if rec.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+            </form>
+          </td>
+          <td class="small text-muted">{{ rec.created_at|format_dt }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{{ rec.wa_me_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success" title="Open in WhatsApp">
+              <i class="bi bi-whatsapp"></i>
+            </a>
+            {% if is_admin_user or rec.created_by == current_user.uid %}
+              <button type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      title="Delete"
+                      data-bs-toggle="modal"
+                      data-bs-target="#cbDeleteModal"
+                      data-delete-url="{{ url_for('communications.whatsapp_delete', comm_id=rec.id) }}"
+                      data-delete-name="WhatsApp log for {{ rec.contact_name or rec.normalized_phone }}">
+                <i class="bi bi-trash"></i>
+              </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="text-center py-5 text-muted">No WhatsApp communication records saved yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
