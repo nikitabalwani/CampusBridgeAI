@@ -20,6 +20,21 @@ document.addEventListener("DOMContentLoaded", function () {
     backdrop.addEventListener("click", closeSidebar);
   }
 
+  if (sidebar) {
+    sidebar.querySelectorAll("a.cb-nav-link").forEach(function (link) {
+      link.addEventListener("click", closeSidebar);
+    });
+  }
+
+  // Auto-dismiss non-error flash alerts smoothly after 5 seconds
+  document.querySelectorAll(".alert.alert-dismissible.alert-success, .alert.alert-dismissible.alert-info").forEach(function (alertEl) {
+    setTimeout(function () {
+      if (window.bootstrap && window.bootstrap.Alert) {
+        window.bootstrap.Alert.getOrCreateInstance(alertEl).close();
+      }
+    }, 5000);
+  });
+
   // Reusable Delete Confirmation Modal wiring
   const deleteModalEl = document.getElementById("cbDeleteModal");
   if (deleteModalEl) {

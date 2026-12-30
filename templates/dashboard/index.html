@@ -32,49 +32,59 @@
 <!-- 8 KPI Cards -->
 <div class="row g-3 mb-4">
   <div class="col-6 col-md-4 col-xl-3">
-    <div class="cb-kpi-card">
-      <div class="d-flex justify-content-between align-items-start mb-2">
-        <span class="cb-kpi-label">Total Institutions</span>
-        <span class="cb-kpi-icon"><i class="bi bi-building"></i></span>
+    <a href="{{ url_for('institutions.list_institutions') }}" class="cb-kpi-link">
+      <div class="cb-kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="cb-kpi-label">Total Institutions</span>
+          <span class="cb-kpi-icon"><i class="bi bi-building"></i></span>
+        </div>
+        <div class="cb-kpi-value">{{ kpis.total_institutions }}</div>
       </div>
-      <div class="cb-kpi-value">{{ kpis.total_institutions }}</div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-4 col-xl-3">
-    <div class="cb-kpi-card">
-      <div class="d-flex justify-content-between align-items-start mb-2">
-        <span class="cb-kpi-label">Total Contacts</span>
-        <span class="cb-kpi-icon"><i class="bi bi-people"></i></span>
+    <a href="{{ url_for('contacts.list_contacts') }}" class="cb-kpi-link">
+      <div class="cb-kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="cb-kpi-label">Total Contacts</span>
+          <span class="cb-kpi-icon"><i class="bi bi-people"></i></span>
+        </div>
+        <div class="cb-kpi-value">{{ kpis.total_contacts }}</div>
       </div>
-      <div class="cb-kpi-value">{{ kpis.total_contacts }}</div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-4 col-xl-3">
-    <div class="cb-kpi-card">
-      <div class="d-flex justify-content-between align-items-start mb-2">
-        <span class="cb-kpi-label">Total Leads</span>
-        <span class="cb-kpi-icon"><i class="bi bi-kanban"></i></span>
+    <a href="{{ url_for('leads.list_leads') }}" class="cb-kpi-link">
+      <div class="cb-kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="cb-kpi-label">Total Leads</span>
+          <span class="cb-kpi-icon"><i class="bi bi-kanban"></i></span>
+        </div>
+        <div class="cb-kpi-value">{{ kpis.total_leads }}</div>
       </div>
-      <div class="cb-kpi-value">{{ kpis.total_leads }}</div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-4 col-xl-3">
-    <div class="cb-kpi-card">
-      <div class="d-flex justify-content-between align-items-start mb-2">
-        <span class="cb-kpi-label">Interested Institutions</span>
-        <span class="cb-kpi-icon"><i class="bi bi-stars"></i></span>
+    <a href="{{ url_for('leads.list_leads', status='Interested') }}" class="cb-kpi-link">
+      <div class="cb-kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="cb-kpi-label">Interested Institutions</span>
+          <span class="cb-kpi-icon"><i class="bi bi-stars"></i></span>
+        </div>
+        <div class="cb-kpi-value">{{ kpis.interested_institutions }}</div>
       </div>
-      <div class="cb-kpi-value">{{ kpis.interested_institutions }}</div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-4 col-xl-3">
-    <div class="cb-kpi-card">
-      <div class="d-flex justify-content-between align-items-start mb-2">
-        <span class="cb-kpi-label">Meetings Scheduled</span>
-        <span class="cb-kpi-icon"><i class="bi bi-calendar-event"></i></span>
+    <a href="{{ url_for('leads.list_leads', status='Meeting Scheduled') }}" class="cb-kpi-link">
+      <div class="cb-kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="cb-kpi-label">Meetings Scheduled</span>
+          <span class="cb-kpi-icon"><i class="bi bi-calendar-event"></i></span>
+        </div>
+        <div class="cb-kpi-value">{{ kpis.meetings_scheduled }}</div>
       </div>
-      <div class="cb-kpi-value">{{ kpis.meetings_scheduled }}</div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-4 col-xl-3">
     <div class="cb-kpi-card">
@@ -86,22 +96,26 @@
     </div>
   </div>
   <div class="col-6 col-md-4 col-xl-3">
-    <div class="cb-kpi-card">
-      <div class="d-flex justify-content-between align-items-start mb-2">
-        <span class="cb-kpi-label">Pending Follow-ups</span>
-        <span class="cb-kpi-icon"><i class="bi bi-clock-history"></i></span>
+    <a href="{{ url_for('followups.list_followups') }}" class="cb-kpi-link">
+      <div class="cb-kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="cb-kpi-label">Pending Follow-ups</span>
+          <span class="cb-kpi-icon"><i class="bi bi-clock-history"></i></span>
+        </div>
+        <div class="cb-kpi-value">{{ kpis.pending_followups }}</div>
       </div>
-      <div class="cb-kpi-value">{{ kpis.pending_followups }}</div>
-    </div>
+    </a>
   </div>
   <div class="col-6 col-md-4 col-xl-3">
-    <div class="cb-kpi-card">
-      <div class="d-flex justify-content-between align-items-start mb-2">
-        <span class="cb-kpi-label">Conversion Rate</span>
-        <span class="cb-kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
+    <a href="{{ url_for('leads.list_leads', status='Converted') }}" class="cb-kpi-link">
+      <div class="cb-kpi-card">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <span class="cb-kpi-label">Conversion Rate</span>
+          <span class="cb-kpi-icon"><i class="bi bi-graph-up-arrow"></i></span>
+        </div>
+        <div class="cb-kpi-value">{{ kpis.conversion_rate }}%</div>
       </div>
-      <div class="cb-kpi-value">{{ kpis.conversion_rate }}%</div>
-    </div>
+    </a>
   </div>
 </div>
 

@@ -102,10 +102,13 @@
       </nav>
 
       <div class="cb-sidebar-footer">
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <div class="text-truncate pe-2">
-            <div class="text-white fw-semibold small text-truncate">{{ current_user.full_name }}</div>
-            <div class="text-white-50" style="font-size: 0.72rem;">{{ current_user.email }}</div>
+        <div class="d-flex align-items-center justify-content-between mb-2 gap-2">
+          <div class="d-flex align-items-center gap-2 min-width-0">
+            <span class="cb-avatar">{{ (current_user.full_name or 'U')[:2] }}</span>
+            <div class="text-truncate">
+              <div class="text-white fw-semibold small text-truncate">{{ current_user.full_name }}</div>
+              <div class="text-white-50 text-truncate" style="font-size: 0.72rem;">{{ current_user.email }}</div>
+            </div>
           </div>
           <span class="badge {% if is_admin_user %}bg-primary{% else %}bg-info text-dark{% endif %} text-uppercase" style="font-size: 0.65rem;">
             {{ current_user.role }}
@@ -134,18 +137,32 @@
         </div>
 
         <div class="d-flex align-items-center gap-2">
+          <div class="dropdown">
+            <button class="btn btn-sm btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Quick Add</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm border">
+              <li><a class="dropdown-item small" href="{{ url_for('institutions.create_institution') }}"><i class="bi bi-building-add me-2 text-primary"></i>Add Institution</a></li>
+              <li><a class="dropdown-item small" href="{{ url_for('contacts.create_contact') }}"><i class="bi bi-person-plus me-2 text-primary"></i>Add Contact</a></li>
+              <li><a class="dropdown-item small" href="{{ url_for('leads.create_lead') }}"><i class="bi bi-kanban me-2 text-primary"></i>Create Lead</a></li>
+              <li><a class="dropdown-item small" href="{{ url_for('followups.create_followup') }}"><i class="bi bi-calendar-plus me-2 text-primary"></i>Schedule Follow-up</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item small" href="{{ url_for('communications.whatsapp_hub') }}"><i class="bi bi-whatsapp me-2 text-success"></i>WhatsApp Outreach</a></li>
+            </ul>
+          </div>
+
           {% if backend_status.backend == 'local_dev' %}
           <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1"
                 title="Running in local JSON development store. Configure Firebase credentials in .env for production.">
-            <i class="bi bi-hdd-stack me-1"></i> Local Dev Store
+            <i class="bi bi-hdd-stack"></i> <span class="d-none d-md-inline ms-1">Local Dev Store</span>
           </span>
           {% elif backend_status.ready %}
           <span class="badge rounded-pill bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1">
-            <i class="bi bi-cloud-check me-1"></i> Firebase Connected
+            <i class="bi bi-cloud-check"></i> <span class="d-none d-md-inline ms-1">Firebase Connected</span>
           </span>
           {% else %}
           <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis border border-danger-subtle px-2 py-1">
-            <i class="bi bi-exclamation-triangle me-1"></i> Firebase Misconfigured
+            <i class="bi bi-exclamation-triangle"></i> <span class="d-none d-md-inline ms-1">Firebase Misconfigured</span>
           </span>
           {% endif %}
         </div>
