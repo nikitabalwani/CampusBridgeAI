@@ -10,6 +10,7 @@ from flask import (
     current_app,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -146,9 +147,22 @@ def list_leads():
                 continue
         filtered.append(lead)
 
+    view_mode = clean_str(request.args.get("view")).lower()
+    if view_mode not in {"table", "kanban"}:
+        view_mode = "table"
+
+    kanban_columns: dict[str, list[dict[str, Any]]] = {
+        status: [] for status in current_app.config["LEAD_STATUSES"]
+    }
+    for lead in filtered:
+        st = lead.get("status", "New")
+        kanban_columns.setdefault(st, []).append(lead)
+
     return render_template(
         "leads/list.html",
         leads=filtered,
+        kanban_columns=kanban_columns,
+        view_mode=view_mode,
         employees=employees,
         admin_view=admin_view,
         q=request.args.get("q", ""),
@@ -373,6 +387,43 @@ def update_lead_status(lead_id: str):
     )
     flash(f"Lead status updated to '{new_status}'.", "success")
     return redirect(url_for("leads.detail_lead", lead_id=lead_id))
+
+
+@leads_bp.route("/<lead_id>/quick-move", methods=["POST"])
+@login_required
+def quick_move_lead(lead_id: str):
+    """JSON endpoint used by the Kanban board to transition a lead's status."""
+    store = get_data_store()
+    lead = store.get_doc("leads", lead_id)
+    if not lead:
+        return jsonify({"error": "Lead not found."}), 404
+    if not can_access_lead(lead, g.current_user):
+        abort(403)
+
+    data = request.get_json(silent=True) or {}
+    new_status = clean_str(data.get("status"))
+    if new_status not in current_app.config["LEAD_STATUSES"]:
+        return jsonify({"error": "Invalid lead status."}), 400
+
+    old_status = lead.get("status", "New")
+    if old_status == new_status:
+        return jsonify({"ok": True, "status": new_status}), 200
+
+    history = list(lead.get("history") or [])
+    history.append(
+        _history_entry(
+            "status_change", f"Kanban moved status from '{old_status}' to '{new_status}'."
+        )
+    )
+    store.update_doc("leads", lead_id, {"status": new_status, "history": history})
+    log_activity(
+        actor=g.current_user,
+        action="status_change",
+        entity_type="lead",
+        entity_id=lead_id,
+        summary=f"Lead '{lead['title']}' moved from {old_status} to {new_status}.",
+    )
+    return jsonify({"ok": True, "status": new_status}), 200
 
 
 @leads_bp.route("/<lead_id>/notes", methods=["POST"])

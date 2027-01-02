@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 from flask import (
@@ -478,3 +479,39 @@ def ai_rewrite_message():
         return jsonify(result), 200
     except (GeminiConfigError, GeminiServiceError) as exc:
         return _handle_gemini_error(exc)
+
+
+@communications_bp.route("/ai/meeting-notes", methods=["POST"])
+@login_required
+def ai_extract_meeting_notes():
+    data = request.get_json(silent=True) or {}
+    notes_text = clean_str(data.get("notes_text"))
+    if len(notes_text) < 10:
+        return (
+            jsonify(
+                {"error": "Please enter at least 10 characters of call or meeting notes."}
+            ),
+            400,
+        )
+
+    lead_id = clean_str(data.get("lead_id"))
+    store = get_data_store()
+    _, _, lead = _load_crm_context(store, g.current_user, lead_id=lead_id)
+
+    try:
+        gemini = GeminiService.from_app_config()
+        result = gemini.extract_meeting_actions(
+            notes_text=notes_text,
+            lead=lead,
+            allowed_statuses=current_app.config["LEAD_STATUSES"],
+            allowed_priorities=current_app.config["FOLLOWUP_PRIORITIES"],
+        )
+    except (GeminiConfigError, GeminiServiceError) as exc:
+        return _handle_gemini_error(exc)
+
+    today = date.today()
+    for item in result.get("action_items") or []:
+        offset = int(item.get("days_from_today") or 2)
+        item["due_date"] = (today + timedelta(days=offset)).isoformat()
+
+    return jsonify(result), 200

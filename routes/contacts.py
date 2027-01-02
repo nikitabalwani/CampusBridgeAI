@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import csv
+import io
+
 from flask import (
     Blueprint,
+    Response,
     current_app,
     flash,
     g,
@@ -318,3 +322,160 @@ def delete_contact(contact_id: str):
     )
     flash(f"Contact '{name}' deleted.", "info")
     return redirect(url_for("contacts.list_contacts"))
+
+
+@contacts_bp.route("/import/sample.csv", methods=["GET"])
+@login_required
+def download_sample_contacts_csv():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "full_name",
+            "institution_name",
+            "designation",
+            "department",
+            "email",
+            "phone",
+            "linkedin_url",
+            "notes",
+        ]
+    )
+    writer.writerow(
+        [
+            "Dr. Priya Nair",
+            "Example Engineering College",
+            "Training and Placement Officer",
+            "Placement Cell",
+            "tpo@example.edu.in",
+            "+91 9876543210",
+            "https://www.linkedin.com/in/priyanair",
+            "Primary workshop coordinator",
+        ]
+    )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=contacts_sample.csv"},
+    )
+
+
+@contacts_bp.route("/import", methods=["GET", "POST"])
+@login_required
+def import_contacts():
+    summary = None
+    if request.method == "POST":
+        file = request.files.get("csv_file")
+        if not file or not file.filename or not file.filename.lower().endswith(".csv"):
+            flash("Please upload a valid .csv file.", "danger")
+            return render_template("contacts/import.html", summary=None), 400
+
+        try:
+            raw_text = file.read(2 * 1024 * 1024).decode("utf-8-sig")
+        except UnicodeDecodeError:
+            flash("CSV file must be UTF-8 encoded.", "danger")
+            return render_template("contacts/import.html", summary=None), 400
+
+        reader = csv.DictReader(io.StringIO(raw_text))
+        if not reader.fieldnames:
+            flash("CSV file appears to be empty.", "danger")
+            return render_template("contacts/import.html", summary=None), 400
+
+        store = get_data_store()
+        inst_by_name = {
+            clean_str(i.get("name")).lower(): i
+            for i in store.list_docs("institutions")
+        }
+        existing_emails = {
+            clean_str(c.get("email")).lower()
+            for c in store.list_docs("contacts")
+            if clean_str(c.get("email"))
+        }
+        existing_name_inst = {
+            (
+                clean_str(c.get("full_name")).lower(),
+                clean_str(c.get("institution_id")),
+            )
+            for c in store.list_docs("contacts")
+        }
+
+        imported = 0
+        duplicates = 0
+        row_errors: list[str] = []
+
+        for idx, row in enumerate(reader, start=2):
+            if idx > 502:
+                row_errors.append("Row limit (500 rows per import) reached.")
+                break
+            norm_row = {
+                clean_str(k).lower(): clean_str(v)
+                for k, v in row.items()
+                if k is not None
+            }
+            inst_name_val = norm_row.get("institution_name") or norm_row.get(
+                "institution", ""
+            )
+            inst_doc = inst_by_name.get(inst_name_val.lower())
+            if not inst_doc:
+                row_errors.append(
+                    f"Row {idx}: Institution '{inst_name_val}' not found in CRM."
+                )
+                continue
+
+            desig = norm_row.get("designation") or "Other Institutional Representative"
+            if desig not in current_app.config["CONTACT_DESIGNATIONS"]:
+                desig = "Other Institutional Representative"
+
+            payload, errors = _extract_contact_form(
+                {
+                    "full_name": norm_row.get("full_name") or norm_row.get("name", ""),
+                    "institution_id": inst_doc["id"],
+                    "designation": desig,
+                    "department": norm_row.get("department", ""),
+                    "email": norm_row.get("email", ""),
+                    "phone": norm_row.get("phone", ""),
+                    "linkedin_url": norm_row.get("linkedin_url", ""),
+                    "notes": norm_row.get("notes", ""),
+                },
+                store,
+            )
+            if errors:
+                row_errors.append(f"Row {idx}: {' '.join(errors)}")
+                continue
+
+            email_key = payload["email"].lower()
+            name_inst_key = (payload["full_name"].lower(), payload["institution_id"])
+            if (email_key and email_key in existing_emails) or (
+                name_inst_key in existing_name_inst
+            ):
+                duplicates += 1
+                continue
+
+            if email_key:
+                existing_emails.add(email_key)
+            existing_name_inst.add(name_inst_key)
+            payload["created_by"] = g.current_user["uid"]
+            payload["created_by_name"] = g.current_user["full_name"]
+            store.create_doc("contacts", payload)
+            imported += 1
+
+        if imported > 0:
+            log_activity(
+                actor=g.current_user,
+                action="bulk_import",
+                entity_type="contact",
+                entity_id="csv",
+                summary=f"Imported {imported} contact(s) from CSV ({duplicates} duplicates skipped).",
+            )
+
+        summary = {
+            "imported": imported,
+            "duplicates": duplicates,
+            "errors": row_errors[:25],
+        }
+        flash(
+            f"CSV import finished: {imported} imported, {duplicates} duplicate(s) skipped, {len(row_errors)} error(s).",
+            "success" if imported > 0 else "info",
+        )
+
+    return render_template("contacts/import.html", summary=summary)

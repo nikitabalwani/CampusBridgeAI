@@ -116,6 +116,17 @@ class BaseConfig:
         "Replied",
         "No Response",
     )
+    MEETING_MODES: tuple[str, ...] = (
+        "Online (Video Call)",
+        "In-Person Campus Visit",
+        "Phone Call",
+    )
+    MEETING_STATUSES: tuple[str, ...] = (
+        "Scheduled",
+        "Confirmed",
+        "Completed",
+        "Cancelled",
+    )
     DEFAULT_COUNTRY_CODE: str = os.getenv("DEFAULT_COUNTRY_CODE", "91").strip()
 
 

@@ -372,6 +372,59 @@ body {
   background-color: var(--cb-blue-600);
 }
 
+/* --- Lead Kanban Board --- */
+.cb-kanban-board {
+  display: flex;
+  gap: 0.9rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
+  align-items: flex-start;
+}
+
+.cb-kanban-column {
+  min-width: 265px;
+  max-width: 265px;
+  background-color: #eef3fa;
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius);
+  padding: 0.65rem;
+  flex-shrink: 0;
+}
+
+.cb-kanban-col-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.25rem 0.25rem 0.6rem;
+}
+
+.cb-kanban-cards {
+  min-height: 90px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.cb-kanban-cards.cb-kanban-drop-hover {
+  background-color: #dbeafe;
+  outline: 2px dashed var(--cb-blue-500);
+}
+
+.cb-kanban-card {
+  background-color: var(--cb-surface);
+  border: 1px solid var(--cb-border);
+  border-radius: 8px;
+  padding: 0.75rem;
+  cursor: grab;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.cb-kanban-card:active {
+  cursor: grabbing;
+}
+
 /* --- Responsive --- */
 .cb-sidebar-backdrop {
   display: none;

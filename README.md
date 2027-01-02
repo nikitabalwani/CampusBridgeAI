@@ -12,14 +12,15 @@ CampusBridge AI is an enterprise Institutional Outreach & Partnership Management
 - **Modular Flask Architecture**: Application factory (`app.py`), environment-based config (`config.py`), Firebase initializer (`firebase_config.py`), Blueprints (`routes/`), repository layer (`services/firebase_service.py`), validation helpers (`services/validators.py`).
 - **Module 1 — Authentication & RBAC**: Login, Registration, Forgot Password, Logout, Protected Routes, Admin and Employee roles, and an Admin Team & Role Management console (`/auth/users`).
 - **Module 2 — Executive Dashboard**: Dynamic KPI cards (Total Institutions, Total Contacts, Total Leads, Interested Institutions, Meetings Scheduled, Workshops Conducted, Pending Follow-ups, Conversion Rate), Chart.js Lead Status & Monthly Outreach charts, Upcoming Follow-ups, Recent Institutions, and Recent Activities.
-- **Module 3 — Institution Management**: Create, view, edit, delete (with confirmation), search, filter by city and state, plus Gemini AI Institution & Contact Auto-Fill.
-- **Module 4 — Contact Management**: Create, view, edit, delete (with confirmation), search, filter by institution and designation, plus AI Faculty/TPO Contact Lookup.
-- **Module 5 — Lead Management**: Full pipeline across all 8 statuses (`New`, `Contacted`, `Interested`, `Meeting Scheduled`, `Proposal Sent`, `Negotiation`, `Converted`, `Not Interested`), employee assignment, quick status updates, notes, chronological lead history, search, and filters.
+- **Module 3 — Institution Management**: Create, view, edit, delete (with confirmation), search, filter by city and state, bulk CSV import with duplicate detection, plus Gemini AI Institution & Contact Auto-Fill.
+- **Module 4 — Contact Management**: Create, view, edit, delete (with confirmation), search, filter by institution and designation, bulk CSV import with duplicate detection, plus AI Faculty/TPO Contact Lookup.
+- **Module 5 — Lead Management**: Full pipeline across all 8 statuses (`New`, `Contacted`, `Interested`, `Meeting Scheduled`, `Proposal Sent`, `Negotiation`, `Converted`, `Not Interested`), Table & drag-and-drop Kanban Board views, employee assignment, quick status updates, notes, chronological lead history, search, and filters.
 
 ### Implemented in Phase 2
-- **Module 6 — Follow-up Management**: Schedule follow-ups with due dates, reminder times, priorities (`Low`, `Medium`, `High`, `Urgent`), employee assignment, overdue detection & filtering, and one-click completion/reopen.
+- **Module 6 — Follow-up Management**: Schedule follow-ups with due dates, reminder times, priorities (`Low`, `Medium`, `High`, `Urgent`), employee assignment, overdue detection & filtering, topbar notification bell alerts, and one-click completion/reopen.
+- **Meeting Scheduler & Calendar Invites**: Schedule online/in-person campus meetings (`/meetings`) with downloadable `.ics` calendar invites.
 - **Module 7 — WhatsApp `wa.me` Integration**: Phone normalization, `https://wa.me/PHONE_NUMBER?text=ENCODED_MESSAGE` builder, Gemini message drafting, live message & link preview, click-to-chat opening, communication logging, and manual status updates (`Drafted`, `Opened in WhatsApp`, `Sent`, `Replied`, `No Response`).
-- **Module 9 — Gemini AI Assistant**: Dedicated AI Outreach Studio (`/outreach/ai`) featuring AI Email Generator, AI WhatsApp Message Generator, Workshop Proposal Generator, Follow-up Suggestions, Lead Analysis, and Professional Message Rewriter.
+- **Module 9 — Gemini AI Assistant**: Dedicated AI Outreach Studio (`/outreach/ai`) featuring AI Email Generator, AI WhatsApp Message Generator, Workshop Proposal Generator, Follow-up Suggestions, Lead Analysis, Message Rewriter, and AI Meeting Notes -> Action Items extractor on Lead details, plus global `Ctrl+K` quick search.
 
 ### Upcoming in Phase 3
 - Module 8: PHP & PHPMailer Email Management

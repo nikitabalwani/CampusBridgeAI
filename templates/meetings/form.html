@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if is_edit else 'Schedule' }} Meeting | {{ app_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Meeting' if is_edit else 'Schedule Meeting' }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('meetings.list_meetings') }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i> Back to Meetings
+  </a>
+</div>
+
+<div class="cb-card p-4" style="max-width: 840px;">
+  <form method="POST" action="{{ url_for('meetings.edit_meeting', meeting_id=meeting.id) if is_edit else url_for('meetings.create_meeting') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row g-3">
+      <div class="col-md-12">
+        <label for="title" class="form-label fw-semibold small">Meeting Title <span class="text-danger">*</span></label>
+        <input type="text" id="title" name="title" class="form-control" value="{{ meeting.get('title', '') }}" placeholder="e.g. Partnership Discussion with TPO & HOD" required>
+      </div>
+
+      <div class="col-md-4">
+        <label for="meeting_date" class="form-label fw-semibold small">Date <span class="text-danger">*</span></label>
+        <input type="date" id="meeting_date" name="meeting_date" class="form-control" value="{{ meeting.get('meeting_date', '') }}" required>
+      </div>
+
+      <div class="col-md-4">
+        <label for="meeting_time" class="form-label fw-semibold small">Time (24h) <span class="text-danger">*</span></label>
+        <input type="time" id="meeting_time" name="meeting_time" class="form-control" value="{{ meeting.get('meeting_time', '11:00') }}" required>
+      </div>
+
+      <div class="col-md-4">
+        <label for="duration_minutes" class="form-label fw-semibold small">Duration (mins)</label>
+        <input type="number" id="duration_minutes" name="duration_minutes" class="form-control" min="15" max="480" value="{{ meeting.get('duration_minutes', 45) }}">
+      </div>
+
+      <div class="col-md-6">
+        <label for="mode" class="form-label fw-semibold small">Mode</label>
+        <select id="mode" name="mode" class="form-select">
+          {% for md in meeting_modes %}
+            <option value="{{ md }}" {% if meeting.get('mode') == md %}selected{% endif %}>{{ md }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="location_or_link" class="form-label fw-semibold small">Meeting Link or Campus Location</label>
+        <input type="text" id="location_or_link" name="location_or_link" class="form-control" value="{{ meeting.get('location_or_link', '') }}" placeholder="https://meet.google.com/... or Seminar Hall A">
+      </div>
+
+      <div class="col-md-4">
+        <label for="institution_id" class="form-label fw-semibold small">Institution</label>
+        <select id="institution_id" name="institution_id" class="form-select">
+          <option value="">None / General</option>
+          {% for inst in institutions %}
+            <option value="{{ inst.id }}" {% if meeting.get('institution_id') == inst.id %}selected{% endif %}>{{ inst.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label for="contact_id" class="form-label fw-semibold small">Contact</label>
+        <select id="contact_id" name="contact_id" class="form-select">
+          <option value="">None</option>
+          {% for c in contacts %}
+            <option value="{{ c.id }}" {% if meeting.get('contact_id') == c.id %}selected{% endif %}>{{ c.full_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-4">
+        <label for="lead_id" class="form-label fw-semibold small">Linked Lead</label>
+        <select id="lead_id" name="lead_id" class="form-select">
+          <option value="">None</option>
+          {% for l in leads %}
+            <option value="{{ l.id }}" {% if meeting.get('lead_id') == l.id %}selected{% endif %}>{{ l.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="status" class="form-label fw-semibold small">Status</label>
+        <select id="status" name="status" class="form-select">
+          {% for st in meeting_statuses %}
+            <option value="{{ st }}" {% if meeting.get('status', 'Scheduled') == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-md-6">
+        <label for="assigned_to" class="form-label fw-semibold small">Host / Assigned Employee</label>
+        {% if is_admin_user %}
+          <select id="assigned_to" name="assigned_to" class="form-select">
+            {% for emp in employees %}
+              <option value="{{ emp.uid }}" {% if meeting.get('assigned_to') == emp.uid %}selected{% endif %}>{{ emp.full_name }}</option>
+            {% endfor %}
+          </select>
+        {% else %}
+          <input type="text" class="form-control" value="{{ meeting.get('assigned_to_name') or current_user.full_name }}" disabled>
+        {% endif %}
+      </div>
+
+      <div class="col-md-12">
+        <label for="agenda" class="form-label fw-semibold small">Agenda</label>
+        <textarea id="agenda" name="agenda" rows="3" class="form-control" placeholder="Discussion points, MoU terms, workshop syllabus...">{{ meeting.get('agenda', '') }}</textarea>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+      <a href="{{ url_for('meetings.list_meetings') }}" class="btn btn-light">Cancel</a>
+      <button type="submit" class="btn btn-primary px-4">
+        {{ 'Save Changes' if is_edit else 'Schedule Meeting' }}
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

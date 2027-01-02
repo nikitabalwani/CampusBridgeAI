@@ -9,6 +9,9 @@
     <i class="bi bi-arrow-left me-1"></i> Back to Leads
   </a>
   <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('meetings.create_meeting', lead_id=lead.id) }}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-calendar-event me-1"></i> Schedule Meeting
+    </a>
     <a href="{{ url_for('followups.create_followup', lead_id=lead.id) }}" class="btn btn-sm btn-outline-primary">
       <i class="bi bi-calendar-plus me-1"></i> Schedule Follow-up
     </a>
@@ -125,6 +128,30 @@
           </button>
         </div>
       </form>
+    </div>
+
+    <!-- AI Meeting Notes -> Action Items Extractor -->
+    <div class="cb-card p-4 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-stars me-1 text-primary"></i> AI Meeting Notes &rarr; Action Items</h2>
+        <span class="badge bg-primary-subtle text-primary">Gemini AI</span>
+      </div>
+      <p class="text-muted small mb-2">Paste rough call or meeting notes to extract a summary, suggested pipeline stage, and 1-click follow-ups.</p>
+      <textarea id="aiMeetingNotesInput" rows="3" class="form-control form-control-sm mb-2" placeholder="e.g. Spoke with TPO Dr. Sharma. Interested in a 2-day GenAI bootcamp for 180 students next month. Wants syllabus & pricing proposal by Friday."></textarea>
+      <div class="d-flex justify-content-end mb-2">
+        <button type="button"
+                id="aiExtractMeetingBtn"
+                class="btn btn-sm btn-primary"
+                data-url="{{ url_for('communications.ai_extract_meeting_notes') }}"
+                data-lead-id="{{ lead.id }}"
+                data-followup-create-url="{{ url_for('followups.create_followup') }}"
+                data-csrf-token="{{ csrf_token() }}">
+          <span class="ai-btn-label"><i class="bi bi-stars me-1"></i> Extract Summary &amp; Actions</span>
+          <span class="ai-btn-spinner d-none"><span class="spinner-border spinner-border-sm me-1"></span>Extracting...</span>
+        </button>
+      </div>
+      <div id="aiMeetingNotesStatus" class="small d-none mb-2"></div>
+      <div id="aiMeetingNotesResult" class="d-none"></div>
     </div>
 
     <div class="cb-card p-4">

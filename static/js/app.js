@@ -825,4 +825,262 @@ document.addEventListener("DOMContentLoaded", function () {
       }
     });
   }
+
+  // --- Global Quick Search (Ctrl+K / Cmd+K) ---
+  const searchBtn = document.getElementById("cbGlobalSearchBtn");
+  const searchModalEl = document.getElementById("cbGlobalSearchModal");
+  const searchInput = document.getElementById("cbGlobalSearchInput");
+  const searchResults = document.getElementById("cbGlobalSearchResults");
+
+  if (searchBtn && searchModalEl && searchInput && searchResults) {
+    const searchUrl = searchBtn.getAttribute("data-search-url");
+    let searchTimer = null;
+
+    document.addEventListener("keydown", function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (window.bootstrap && window.bootstrap.Modal) {
+          window.bootstrap.Modal.getOrCreateInstance(searchModalEl).show();
+        }
+      }
+    });
+
+    searchModalEl.addEventListener("shown.bs.modal", function () {
+      searchInput.focus();
+      searchInput.select();
+    });
+
+    searchInput.addEventListener("input", function () {
+      clearTimeout(searchTimer);
+      const q = searchInput.value.trim();
+      if (q.length < 2) {
+        searchResults.textContent = "";
+        const hint = document.createElement("div");
+        hint.className = "text-center text-muted small py-4";
+        hint.textContent = "Type at least 2 characters to search across your workspace.";
+        searchResults.appendChild(hint);
+        return;
+      }
+
+      searchTimer = setTimeout(async function () {
+        try {
+          const resp = await fetch(searchUrl + "?q=" + encodeURIComponent(q));
+          const data = await resp.json();
+          const items = Array.isArray(data.results) ? data.results : [];
+          searchResults.textContent = "";
+          if (items.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "text-center text-muted small py-4";
+            empty.textContent = "No matching records found.";
+            searchResults.appendChild(empty);
+            return;
+          }
+          const list = document.createElement("div");
+          list.className = "list-group list-group-flush";
+          items.forEach(function (item) {
+            const a = document.createElement("a");
+            a.href = item.url;
+            a.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-center";
+            const left = document.createElement("div");
+            const t = document.createElement("div");
+            t.className = "fw-semibold small text-dark";
+            t.textContent = item.title || "";
+            const sub = document.createElement("div");
+            sub.className = "text-muted";
+            sub.style.fontSize = "0.75rem";
+            sub.textContent = item.subtitle || "";
+            left.appendChild(t);
+            left.appendChild(sub);
+
+            const badge = document.createElement("span");
+            badge.className = "badge bg-primary-subtle text-primary";
+            badge.textContent = item.type || "Item";
+
+            a.appendChild(left);
+            a.appendChild(badge);
+            list.appendChild(a);
+          });
+          searchResults.appendChild(list);
+        } catch (err) {
+          // Ignore transient network cancel
+        }
+      }, 220);
+    });
+  }
+
+  // --- Drag-and-Drop Lead Kanban Board ---
+  const kanbanBoard = document.getElementById("cbKanbanBoard");
+  if (kanbanBoard) {
+    let draggedCard = null;
+    const kanbanMsg = document.getElementById("cbKanbanStatusMsg");
+
+    function refreshKanbanCounts() {
+      kanbanBoard.querySelectorAll(".cb-kanban-column").forEach(function (col) {
+        const cardsContainer = col.querySelector(".cb-kanban-cards");
+        const countEl = col.querySelector(".cb-kanban-count");
+        if (!cardsContainer || !countEl) return;
+        const cards = cardsContainer.querySelectorAll(".cb-kanban-card");
+        countEl.textContent = String(cards.length);
+        const emptyHint = cardsContainer.querySelector(".cb-kanban-empty");
+        if (cards.length === 0 && !emptyHint) {
+          const hint = document.createElement("div");
+          hint.className = "text-muted text-center small py-3 cb-kanban-empty";
+          hint.textContent = "Drop lead here";
+          cardsContainer.appendChild(hint);
+        } else if (cards.length > 0 && emptyHint) {
+          emptyHint.remove();
+        }
+      });
+    }
+
+    kanbanBoard.querySelectorAll(".cb-kanban-card").forEach(function (card) {
+      card.addEventListener("dragstart", function () {
+        draggedCard = card;
+        card.classList.add("opacity-50");
+      });
+      card.addEventListener("dragend", function () {
+        card.classList.remove("opacity-50");
+        draggedCard = null;
+      });
+    });
+
+    kanbanBoard.querySelectorAll(".cb-kanban-cards").forEach(function (zone) {
+      zone.addEventListener("dragover", function (e) {
+        e.preventDefault();
+        zone.classList.add("cb-kanban-drop-hover");
+      });
+      zone.addEventListener("dragleave", function () {
+        zone.classList.remove("cb-kanban-drop-hover");
+      });
+      zone.addEventListener("drop", async function (e) {
+        e.preventDefault();
+        zone.classList.remove("cb-kanban-drop-hover");
+        if (!draggedCard) return;
+
+        const targetStatus = zone.getAttribute("data-status");
+        const moveUrl = draggedCard.getAttribute("data-move-url");
+        const sourceZone = draggedCard.parentElement;
+        if (!targetStatus || !moveUrl || sourceZone === zone) return;
+
+        zone.appendChild(draggedCard);
+        refreshKanbanCounts();
+
+        try {
+          await postJson(moveUrl, { status: targetStatus });
+          if (kanbanMsg) {
+            showAiStatus(kanbanMsg, "Lead moved to '" + targetStatus + "'.", "success");
+          }
+        } catch (err) {
+          if (sourceZone) sourceZone.appendChild(draggedCard);
+          refreshKanbanCounts();
+          if (kanbanMsg) {
+            showAiStatus(kanbanMsg, err.message || "Unable to move lead.", "danger");
+          }
+        }
+      });
+    });
+  }
+
+  // --- AI Meeting Notes -> Action Items on Lead Detail ---
+  const extractMeetingBtn = document.getElementById("aiExtractMeetingBtn");
+  if (extractMeetingBtn) {
+    extractMeetingBtn.addEventListener("click", async function () {
+      const inputEl = document.getElementById("aiMeetingNotesInput");
+      const statusEl = document.getElementById("aiMeetingNotesStatus");
+      const resultEl = document.getElementById("aiMeetingNotesResult");
+      const notesText = inputEl ? inputEl.value.trim() : "";
+      if (notesText.length < 10) {
+        showAiStatus(statusEl, "Please enter at least 10 characters of meeting notes.", "warning");
+        return;
+      }
+
+      const leadId = extractMeetingBtn.getAttribute("data-lead-id");
+      const followupCreateUrl = extractMeetingBtn.getAttribute("data-followup-create-url");
+      const csrfVal = extractMeetingBtn.getAttribute("data-csrf-token") || getCsrfToken();
+
+      setButtonLoading(extractMeetingBtn, true);
+      showAiStatus(statusEl, "Extracting summary and action items via Gemini AI...", "info");
+      if (resultEl) resultEl.classList.add("d-none");
+
+      try {
+        const data = await postJson(extractMeetingBtn.getAttribute("data-url"), {
+          lead_id: leadId,
+          notes_text: notesText,
+        });
+
+        if (statusEl) statusEl.classList.add("d-none");
+        if (resultEl) {
+          resultEl.textContent = "";
+          resultEl.classList.remove("d-none");
+
+          const summaryBox = document.createElement("div");
+          summaryBox.className = "border rounded p-3 bg-light-subtle mb-2";
+          const sumTitle = document.createElement("div");
+          sumTitle.className = "fw-semibold small text-dark mb-1";
+          sumTitle.textContent = "Summary (Suggested Stage: " + (data.suggested_status || "New") + ")";
+          const sumBody = document.createElement("div");
+          sumBody.className = "small text-muted";
+          sumBody.textContent = data.summary || "";
+          summaryBox.appendChild(sumTitle);
+          summaryBox.appendChild(sumBody);
+          resultEl.appendChild(summaryBox);
+
+          const items = Array.isArray(data.action_items) ? data.action_items : [];
+          if (items.length > 0) {
+            const list = document.createElement("div");
+            list.className = "vstack gap-2";
+            items.forEach(function (item) {
+              const row = document.createElement("div");
+              row.className = "border rounded p-2 d-flex flex-wrap justify-content-between align-items-center gap-2";
+
+              const info = document.createElement("div");
+              const t = document.createElement("div");
+              t.className = "fw-semibold small text-dark";
+              t.textContent = item.title || "Follow-up";
+              const meta = document.createElement("div");
+              meta.className = "text-muted";
+              meta.style.fontSize = "0.75rem";
+              meta.textContent = "Due: " + (item.due_date || "") + " • Priority: " + (item.priority || "Medium");
+              info.appendChild(t);
+              info.appendChild(meta);
+
+              const form = document.createElement("form");
+              form.method = "POST";
+              form.action = followupCreateUrl;
+              const fields = {
+                csrf_token: csrfVal,
+                title: item.title || "Follow-up",
+                due_date: item.due_date || "",
+                priority: item.priority || "Medium",
+                status: "Pending",
+                lead_id: leadId,
+                reminder_note: item.reminder_note || data.summary || "",
+              };
+              Object.keys(fields).forEach(function (k) {
+                const hidden = document.createElement("input");
+                hidden.type = "hidden";
+                hidden.name = k;
+                hidden.value = fields[k];
+                form.appendChild(hidden);
+              });
+              const saveBtn = document.createElement("button");
+              saveBtn.type = "submit";
+              saveBtn.className = "btn btn-sm btn-outline-primary";
+              saveBtn.textContent = "+ Save as Follow-up";
+              form.appendChild(saveBtn);
+
+              row.appendChild(info);
+              row.appendChild(form);
+              list.appendChild(row);
+            });
+            resultEl.appendChild(list);
+          }
+        }
+      } catch (err) {
+        showAiStatus(statusEl, err.message, "danger");
+      } finally {
+        setButtonLoading(extractMeetingBtn, false);
+      }
+    });
+  }
 });

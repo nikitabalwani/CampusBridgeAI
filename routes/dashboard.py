@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import date, datetime, timezone
 from typing import Any
 
-from flask import Blueprint, current_app, g, redirect, render_template, url_for
+from flask import Blueprint, current_app, g, jsonify, redirect, render_template, request, url_for
 
 from services.auth_helpers import (
     can_access_lead,
@@ -15,6 +15,7 @@ from services.auth_helpers import (
     login_required,
 )
 from services.firebase_service import get_data_store
+from services.validators import clean_str
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -106,6 +107,7 @@ def index():
             1
             for m in meetings_col
             if m.get("status", "").lower() in {"scheduled", "confirmed", "upcoming"}
+            and can_access_record(m, user)
         )
     else:
         meetings_scheduled = sum(
@@ -211,3 +213,78 @@ def index():
         recent_activities=recent_activities,
         admin_view=admin_view,
     )
+
+
+@dashboard_bp.route("/api/search", methods=["GET"])
+@login_required
+def global_search():
+    """Search across institutions, contacts, accessible leads, and follow-ups."""
+    q = clean_str(request.args.get("q")).lower()
+    if len(q) < 2:
+        return jsonify({"results": []}), 200
+
+    store = get_data_store()
+    user = g.current_user
+    results: list[dict[str, str]] = []
+
+    for inst in store.list_docs("institutions"):
+        hay = f"{inst.get('name', '')} {inst.get('city', '')} {inst.get('state', '')} {inst.get('institution_type', '')}".lower()
+        if q in hay:
+            results.append(
+                {
+                    "type": "Institution",
+                    "title": inst.get("name", ""),
+                    "subtitle": f"{inst.get('city', '')}, {inst.get('state', '')}",
+                    "url": url_for("institutions.detail_institution", inst_id=inst["id"]),
+                }
+            )
+            if len([r for r in results if r["type"] == "Institution"]) >= 4:
+                break
+
+    for contact in store.list_docs("contacts"):
+        hay = f"{contact.get('full_name', '')} {contact.get('designation', '')} {contact.get('institution_name', '')} {contact.get('email', '')}".lower()
+        if q in hay:
+            results.append(
+                {
+                    "type": "Contact",
+                    "title": contact.get("full_name", ""),
+                    "subtitle": f"{contact.get('designation', '')} • {contact.get('institution_name', '')}",
+                    "url": url_for("contacts.detail_contact", contact_id=contact["id"]),
+                }
+            )
+            if len([r for r in results if r["type"] == "Contact"]) >= 4:
+                break
+
+    for lead in store.list_docs("leads"):
+        if not can_access_lead(lead, user):
+            continue
+        hay = f"{lead.get('title', '')} {lead.get('institution_name', '')} {lead.get('status', '')} {lead.get('assigned_to_name', '')}".lower()
+        if q in hay:
+            results.append(
+                {
+                    "type": "Lead",
+                    "title": lead.get("title", ""),
+                    "subtitle": f"{lead.get('institution_name', '')} • {lead.get('status', '')}",
+                    "url": url_for("leads.detail_lead", lead_id=lead["id"]),
+                }
+            )
+            if len([r for r in results if r["type"] == "Lead"]) >= 4:
+                break
+
+    for fu in store.list_docs("followups"):
+        if not can_access_record(fu, user):
+            continue
+        hay = f"{fu.get('title', '')} {fu.get('institution_name', '')} {fu.get('due_date', '')}".lower()
+        if q in hay:
+            results.append(
+                {
+                    "type": "Follow-up",
+                    "title": fu.get("title", ""),
+                    "subtitle": f"Due {fu.get('due_date', '')} • {fu.get('priority', '')}",
+                    "url": url_for("followups.list_followups"),
+                }
+            )
+            if len([r for r in results if r["type"] == "Follow-up"]) >= 4:
+                break
+
+    return jsonify({"results": results[:14]}), 200

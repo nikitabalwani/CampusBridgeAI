@@ -847,3 +847,76 @@ Original Message:
 Return ONLY a JSON object: {{"rewritten_text": "..."}}."""
         data = self._generate_json_with_fallback(prompt, temperature=0.3)
         return {"rewritten_text": clean_str(data.get("rewritten_text"))}
+
+    def extract_meeting_actions(
+        self,
+        notes_text: str,
+        lead: dict[str, Any] | None = None,
+        allowed_statuses: tuple[str, ...] = (),
+        allowed_priorities: tuple[str, ...] = ("Low", "Medium", "High", "Urgent"),
+    ) -> dict[str, Any]:
+        """Extract summary, suggested lead stage, and follow-up actions from call/meeting notes."""
+        lead_ctx = ""
+        if lead:
+            lead_ctx = (
+                f"Lead: {lead.get('title', '')} | Institution: {lead.get('institution_name', '')} "
+                f"| Current Status: {lead.get('status', 'New')}\n"
+            )
+        prompt = f"""Analyze these raw institutional call/meeting notes and extract structured CRM next steps.
+{lead_ctx}Allowed Lead Statuses: {", ".join(allowed_statuses)}
+Allowed Priorities: {", ".join(allowed_priorities)}
+
+Raw Notes:
+\"\"\"{clean_str(notes_text)}\"\"\"
+
+Return ONLY a JSON object:
+{{
+  "summary": "Concise 2-sentence summary of the call/meeting outcome",
+  "suggested_status": "One of the Allowed Lead Statuses",
+  "action_items": [
+    {{
+      "title": "Actionable follow-up title",
+      "priority": "One of the Allowed Priorities",
+      "days_from_today": 2,
+      "reminder_note": "Context for this follow-up"
+    }}
+  ]
+}}"""
+        data = self._generate_json_with_fallback(prompt, temperature=0.2)
+        suggested_status = (
+            _normalize_enum(
+                str(data.get("suggested_status", "")),
+                allowed_statuses,
+                (lead or {}).get("status", "New"),
+            )
+            if allowed_statuses
+            else clean_str(data.get("suggested_status"))
+        )
+        items: list[dict[str, Any]] = []
+        for raw_item in (data.get("action_items") or [])[:4]:
+            if not isinstance(raw_item, dict):
+                continue
+            title = clean_str(raw_item.get("title"))
+            if len(title) < 3:
+                continue
+            try:
+                days = max(0, min(90, int(raw_item.get("days_from_today") or 2)))
+            except (TypeError, ValueError):
+                days = 2
+            items.append(
+                {
+                    "title": title,
+                    "priority": _normalize_enum(
+                        str(raw_item.get("priority", "Medium")),
+                        allowed_priorities,
+                        "Medium",
+                    ),
+                    "days_from_today": days,
+                    "reminder_note": clean_str(raw_item.get("reminder_note")),
+                }
+            )
+        return {
+            "summary": clean_str(data.get("summary")),
+            "suggested_status": suggested_status,
+            "action_items": items,
+        }

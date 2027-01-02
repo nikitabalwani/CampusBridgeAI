@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Meetings | {{ app_name }}{% endblock %}
+{% block page_title %}Meeting Scheduler{% endblock %}
+{% block page_subtitle %}<div class="text-muted small">Schedule campus visits &amp; calls and download .ics calendar invites</div>{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="text-muted small">Showing <strong>{{ meetings|length }}</strong> of {{ total_count }} meetings</div>
+  <a href="{{ url_for('meetings.create_meeting') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-calendar-event me-1"></i> Schedule Meeting
+  </a>
+</div>
+
+<div class="cb-card p-3 mb-3">
+  <form method="GET" action="{{ url_for('meetings.list_meetings') }}" class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold mb-1">Search</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Meeting title, institution, contact, agenda...">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for st in meeting_statuses %}
+          <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+      <a href="{{ url_for('meetings.list_meetings') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="cb-card">
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th>Meeting &amp; Agenda</th>
+          <th>Institution / Contact</th>
+          <th>Date &amp; Time</th>
+          <th>Mode</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in meetings %}
+        <tr>
+          <td>
+            <div class="fw-semibold text-dark">{{ m.title }}</div>
+            {% if m.agenda %}<div class="text-muted small">{{ m.agenda }}</div>{% endif %}
+          </td>
+          <td class="small">
+            <div>{{ m.institution_name or '—' }}</div>
+            <div class="text-muted">{{ m.contact_name or '' }}</div>
+          </td>
+          <td class="small">
+            <div class="fw-semibold">{{ m.meeting_date }} at {{ m.meeting_time }}</div>
+            <div class="text-muted">{{ m.duration_minutes }} mins &bull; {{ m.assigned_to_name }}</div>
+          </td>
+          <td class="small">
+            <div>{{ m.mode }}</div>
+            {% if m.location_or_link %}
+              <div class="text-muted text-truncate" style="max-width: 180px;">{{ m.location_or_link }}</div>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge {% if m.status == 'Confirmed' %}bg-success-subtle text-success{% elif m.status == 'Scheduled' %}bg-primary-subtle text-primary{% elif m.status == 'Cancelled' %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-secondary{% endif %}">
+              {{ m.status }}
+            </span>
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('meetings.download_meeting_ics', meeting_id=m.id) }}" class="btn btn-sm btn-outline-primary" title="Download .ics Calendar Invite">
+              <i class="bi bi-calendar-plus"></i> .ics
+            </a>
+            <a href="{{ url_for('meetings.edit_meeting', meeting_id=m.id) }}" class="btn btn-sm btn-outline-secondary" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </a>
+            {% if is_admin_user or m.created_by == current_user.uid %}
+              <button type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      title="Delete"
+                      data-bs-toggle="modal"
+                      data-bs-target="#cbDeleteModal"
+                      data-delete-url="{{ url_for('meetings.delete_meeting', meeting_id=m.id) }}"
+                      data-delete-name="{{ m.title }}">
+                <i class="bi bi-trash"></i>
+              </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center py-5 text-muted">
+            <i class="bi bi-calendar-event fs-2 d-block mb-2 opacity-50"></i>
+            No meetings scheduled yet.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

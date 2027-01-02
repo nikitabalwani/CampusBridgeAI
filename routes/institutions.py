@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 
 from flask import (
     Blueprint,
+    Response,
     current_app,
     flash,
     g,
@@ -389,3 +392,139 @@ def delete_institution(inst_id: str):
     )
     flash(f"Institution '{inst_name}' deleted.", "info")
     return redirect(url_for("institutions.list_institutions"))
+
+
+@institutions_bp.route("/import/sample.csv", methods=["GET"])
+@login_required
+def download_sample_institutions_csv():
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "name",
+            "institution_type",
+            "university_affiliation",
+            "city",
+            "state",
+            "email",
+            "phone",
+            "website",
+            "address",
+            "notes",
+        ]
+    )
+    writer.writerow(
+        [
+            "Example Engineering College",
+            "Engineering College",
+            "State Technical University",
+            "Pune",
+            "Maharashtra",
+            "tpo@example.edu.in",
+            "+91 20 12345678",
+            "https://example.edu.in",
+            "MG Road, Pune",
+            "Strong CS & AI departments",
+        ]
+    )
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=institutions_sample.csv"
+        },
+    )
+
+
+@institutions_bp.route("/import", methods=["GET", "POST"])
+@login_required
+def import_institutions():
+    summary = None
+    if request.method == "POST":
+        file = request.files.get("csv_file")
+        if not file or not file.filename or not file.filename.lower().endswith(".csv"):
+            flash("Please upload a valid .csv file.", "danger")
+            return render_template("institutions/import.html", summary=None), 400
+
+        try:
+            raw_text = file.read(2 * 1024 * 1024).decode("utf-8-sig")
+        except UnicodeDecodeError:
+            flash("CSV file must be UTF-8 encoded.", "danger")
+            return render_template("institutions/import.html", summary=None), 400
+
+        reader = csv.DictReader(io.StringIO(raw_text))
+        if not reader.fieldnames:
+            flash("CSV file appears to be empty.", "danger")
+            return render_template("institutions/import.html", summary=None), 400
+
+        store = get_data_store()
+        existing_keys = {
+            (
+                clean_str(i.get("name")).lower(),
+                clean_str(i.get("city")).lower(),
+            )
+            for i in store.list_docs("institutions")
+        }
+
+        imported = 0
+        duplicates = 0
+        row_errors: list[str] = []
+
+        for idx, row in enumerate(reader, start=2):
+            if idx > 502:
+                row_errors.append("Row limit (500 rows per import) reached.")
+                break
+            norm_row = {
+                clean_str(k).lower(): clean_str(v)
+                for k, v in row.items()
+                if k is not None
+            }
+            payload, errors = _extract_institution_form(
+                {
+                    "name": norm_row.get("name") or norm_row.get("institution_name", ""),
+                    "institution_type": norm_row.get("institution_type") or "Other",
+                    "university_affiliation": norm_row.get("university_affiliation", ""),
+                    "city": norm_row.get("city", ""),
+                    "state": norm_row.get("state", ""),
+                    "email": norm_row.get("email", ""),
+                    "phone": norm_row.get("phone", ""),
+                    "website": norm_row.get("website", ""),
+                    "address": norm_row.get("address", ""),
+                    "notes": norm_row.get("notes", ""),
+                }
+            )
+            if errors:
+                row_errors.append(f"Row {idx}: {' '.join(errors)}")
+                continue
+
+            dedup_key = (payload["name"].lower(), payload["city"].lower())
+            if dedup_key in existing_keys:
+                duplicates += 1
+                continue
+
+            existing_keys.add(dedup_key)
+            payload["created_by"] = g.current_user["uid"]
+            payload["created_by_name"] = g.current_user["full_name"]
+            store.create_doc("institutions", payload)
+            imported += 1
+
+        if imported > 0:
+            log_activity(
+                actor=g.current_user,
+                action="bulk_import",
+                entity_type="institution",
+                entity_id="csv",
+                summary=f"Imported {imported} institution(s) from CSV ({duplicates} duplicates skipped).",
+            )
+
+        summary = {
+            "imported": imported,
+            "duplicates": duplicates,
+            "errors": row_errors[:25],
+        }
+        flash(
+            f"CSV import finished: {imported} imported, {duplicates} duplicate(s) skipped, {len(row_errors)} error(s).",
+            "success" if imported > 0 else "info",
+        )
+
+    return render_template("institutions/import.html", summary=summary)

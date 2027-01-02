@@ -56,6 +56,11 @@
           <i class="bi bi-calendar-check"></i>
           <span>Follow-ups</span>
         </a>
+        <a href="{{ url_for('meetings.list_meetings') }}"
+           class="cb-nav-link {% if request.blueprint == 'meetings' %}active{% endif %}">
+          <i class="bi bi-calendar-event"></i>
+          <span>Meetings</span>
+        </a>
 
         <div class="cb-nav-section">Outreach &amp; AI</div>
         <a href="{{ url_for('communications.whatsapp_hub') }}"
@@ -137,6 +142,56 @@
         </div>
 
         <div class="d-flex align-items-center gap-2">
+          <button type="button"
+                  id="cbGlobalSearchBtn"
+                  class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2"
+                  data-bs-toggle="modal"
+                  data-bs-target="#cbGlobalSearchModal"
+                  data-search-url="{{ url_for('dashboard.global_search') }}"
+                  title="Global Search (Ctrl+K)">
+            <i class="bi bi-search"></i>
+            <span class="d-none d-md-inline text-muted small">Search...</span>
+            <kbd class="d-none d-lg-inline bg-light text-secondary border px-1" style="font-size: 0.7rem;">Ctrl+K</kbd>
+          </button>
+
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary position-relative"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false"
+                    aria-label="Follow-up Notifications">
+              <i class="bi bi-bell"></i>
+              {% if nav_alert_count > 0 %}
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
+                  {{ nav_alert_count }}
+                </span>
+              {% endif %}
+            </button>
+            <div class="dropdown-menu dropdown-menu-end shadow-sm border p-0" style="width: 300px;">
+              <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+                <span class="fw-bold small">Follow-up Alerts</span>
+                <a href="{{ url_for('followups.list_followups') }}" class="small text-decoration-none">View All</a>
+              </div>
+              {% if nav_alerts %}
+                <div class="list-group list-group-flush">
+                  {% for alert in nav_alerts %}
+                    <a href="{{ alert.url }}" class="list-group-item list-group-item-action py-2 px-3">
+                      <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="small fw-semibold text-dark text-truncate">{{ alert.title }}</div>
+                        <span class="badge {% if alert.is_overdue %}bg-danger{% else %}bg-warning text-dark{% endif %}" style="font-size: 0.65rem;">
+                          {{ 'Overdue' if alert.is_overdue else 'Today' }}
+                        </span>
+                      </div>
+                      <div class="text-muted" style="font-size: 0.74rem;">{{ alert.subtitle }} &bull; {{ alert.due_date }}</div>
+                    </a>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="p-3 text-center text-muted small">No overdue or due-today follow-ups.</div>
+              {% endif %}
+            </div>
+          </div>
+
           <div class="dropdown">
             <button class="btn btn-sm btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
               <i class="bi bi-plus-lg"></i> <span class="d-none d-sm-inline">Quick Add</span>
@@ -146,6 +201,7 @@
               <li><a class="dropdown-item small" href="{{ url_for('contacts.create_contact') }}"><i class="bi bi-person-plus me-2 text-primary"></i>Add Contact</a></li>
               <li><a class="dropdown-item small" href="{{ url_for('leads.create_lead') }}"><i class="bi bi-kanban me-2 text-primary"></i>Create Lead</a></li>
               <li><a class="dropdown-item small" href="{{ url_for('followups.create_followup') }}"><i class="bi bi-calendar-plus me-2 text-primary"></i>Schedule Follow-up</a></li>
+              <li><a class="dropdown-item small" href="{{ url_for('meetings.create_meeting') }}"><i class="bi bi-calendar-event me-2 text-primary"></i>Schedule Meeting</a></li>
               <li><hr class="dropdown-divider"></li>
               <li><a class="dropdown-item small" href="{{ url_for('communications.whatsapp_hub') }}"><i class="bi bi-whatsapp me-2 text-success"></i>WhatsApp Outreach</a></li>
             </ul>
@@ -184,6 +240,24 @@
 
         {% block content %}{% endblock %}
       </main>
+    </div>
+  </div>
+
+  <!-- Global Ctrl+K Search Modal -->
+  <div class="modal fade" id="cbGlobalSearchModal" tabindex="-1" aria-labelledby="cbGlobalSearchLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header border-bottom py-2">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-transparent border-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" id="cbGlobalSearchInput" class="form-control border-0 shadow-none" placeholder="Search institutions, contacts, leads, follow-ups..." autocomplete="off">
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-2" id="cbGlobalSearchResults" style="min-height: 160px;">
+          <div class="text-center text-muted small py-4">Type at least 2 characters to search across your workspace.</div>
+        </div>
+      </div>
     </div>
   </div>
 

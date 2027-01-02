@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, g, jsonify, render_template
+from flask import Flask, g, jsonify, render_template, url_for
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -20,8 +20,9 @@ from routes.dashboard import dashboard_bp
 from routes.followups import followups_bp
 from routes.institutions import institutions_bp
 from routes.leads import leads_bp
-from services.auth_helpers import is_admin, load_logged_in_user
-from services.firebase_service import init_data_store
+from routes.meetings import meetings_bp
+from services.auth_helpers import can_access_record, is_admin, load_logged_in_user
+from services.firebase_service import get_data_store, init_data_store
 
 csrf = CSRFProtect()
 
@@ -87,11 +88,36 @@ def create_app(
     @app.context_processor
     def _inject_template_globals():
         user = getattr(g, "current_user", None)
+        nav_alerts: list[dict[str, Any]] = []
+        if user:
+            today_str = date.today().isoformat()
+            store = get_data_store()
+            for fu in store.list_docs("followups"):
+                if fu.get("status") == "Completed" or not can_access_record(fu, user):
+                    continue
+                due = fu.get("due_date", "")
+                if due and due <= today_str:
+                    nav_alerts.append(
+                        {
+                            "title": fu.get("title", "Follow-up"),
+                            "subtitle": fu.get("institution_name") or fu.get("due_date"),
+                            "due_date": due,
+                            "is_overdue": due < today_str,
+                            "url": url_for(
+                                "followups.list_followups",
+                                bucket="overdue" if due < today_str else "today",
+                            ),
+                        }
+                    )
+            nav_alerts.sort(key=lambda a: a["due_date"])
+
         return {
             "app_name": app.config["APP_NAME"],
             "app_tagline": app.config["APP_TAGLINE"],
             "current_user": user,
             "is_admin_user": is_admin(user),
+            "nav_alerts": nav_alerts[:6],
+            "nav_alert_count": len(nav_alerts),
             "backend_status": get_firebase_status(app.config),
             "institution_types": app.config["INSTITUTION_TYPES"],
             "contact_designations": app.config["CONTACT_DESIGNATIONS"],
@@ -101,6 +127,8 @@ def create_app(
             "followup_priority_colors": app.config["FOLLOWUP_PRIORITY_COLORS"],
             "followup_statuses": app.config["FOLLOWUP_STATUSES"],
             "whatsapp_statuses": app.config["WHATSAPP_STATUSES"],
+            "meeting_modes": app.config["MEETING_MODES"],
+            "meeting_statuses": app.config["MEETING_STATUSES"],
             "roles_list": app.config["ROLES"],
         }
 
@@ -112,6 +140,7 @@ def create_app(
     app.register_blueprint(leads_bp)
     app.register_blueprint(followups_bp)
     app.register_blueprint(communications_bp)
+    app.register_blueprint(meetings_bp)
 
     # Health endpoint
     @app.route("/health")
